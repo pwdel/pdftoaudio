@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from app.pdftoaudio_core.cli import main
 
@@ -31,6 +32,7 @@ class CliTests(unittest.TestCase):
         self.assertIn("init", stdout)
         self.assertIn("status", stdout)
         self.assertIn("chunk", stdout)
+        self.assertIn("synthesize", stdout)
         self.assertIn("workspace", stdout)
         self.assertIn("help", stdout)
         self.assertIn("Put source PDFs in books/", stdout)
@@ -44,6 +46,7 @@ class CliTests(unittest.TestCase):
         self.assertIn("init", stdout)
         self.assertIn("status", stdout)
         self.assertIn("chunk", stdout)
+        self.assertIn("synthesize", stdout)
         self.assertIn("workspace", stdout)
         self.assertIn("help", stdout)
         self.assertIn("Put source PDFs in books/", stdout)
@@ -55,6 +58,16 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("usage: pdftoaudio chunk", stdout)
         self.assertIn("--max-bytes", stdout)
+        self.assertEqual(stderr, "")
+
+    def test_help_command_prints_synthesize_help(self):
+        code, stdout, stderr = self.run_cli(["help", "synthesize"])
+
+        self.assertEqual(code, 0)
+        self.assertIn("usage: pdftoaudio synthesize", stdout)
+        self.assertIn("--provider", stdout)
+        self.assertIn("--voice", stdout)
+        self.assertIn("--credentials", stdout)
         self.assertEqual(stderr, "")
 
     def test_help_command_rejects_unknown_topic(self):
@@ -161,6 +174,54 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(stdout, "")
         self.assertIn("Missing cleaned text", stderr)
+
+    def test_synthesize_missing_chunks_reports_error(self):
+        self.run_cli(["init", "my-book", str(self.pdf)])
+
+        code, stdout, stderr = self.run_cli(["synthesize", "my-book"])
+
+        self.assertEqual(code, 1)
+        self.assertEqual(stdout, "")
+        self.assertIn("No chunk files found", stderr)
+
+    @patch("app.pdftoaudio_core.cli.synthesize_job")
+    def test_synthesize_prints_summary(self, fake_synthesize):
+        fake_synthesize.return_value = {
+            "chunks": [
+                {"status": "created"},
+                {"status": "skipped"},
+            ]
+        }
+
+        code, stdout, stderr = self.run_cli(
+            [
+                "synthesize",
+                "my-book",
+                "--provider",
+                "google",
+                "--voice",
+                "en-US-Test",
+                "--language-code",
+                "en-US",
+                "--credentials",
+                "secrets/key.json",
+                "--force",
+                "--no-mark-done",
+            ]
+        )
+
+        self.assertEqual(code, 0)
+        self.assertIn("Wrote audio: jobs/my-book/audio/", stdout)
+        self.assertIn("created: 1", stdout)
+        self.assertIn("skipped: 1", stdout)
+        self.assertEqual(stderr, "")
+        _, kwargs = fake_synthesize.call_args
+        self.assertEqual(kwargs["provider"], "google")
+        self.assertEqual(kwargs["voice"], "en-US-Test")
+        self.assertEqual(kwargs["language_code"], "en-US")
+        self.assertEqual(kwargs["credentials"], Path("secrets/key.json"))
+        self.assertTrue(kwargs["force"])
+        self.assertFalse(kwargs["mark_done"])
 
 
 if __name__ == "__main__":

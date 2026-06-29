@@ -14,6 +14,8 @@ books/my-book.pdf
 
 Generated job files are written under `jobs/<book>/`. The repository keeps `*.pdf`, `books/*`, `jobs/`, and `secrets/*` in `.gitignore` so source PDFs, generated text, audio, and credentials do not get checked into GitHub by accident.
 
+Machine setup lives in `REQUIREMENTS.md`.
+
 ## Job CLI Workflow
 
 The new workflow uses one directory per book under `jobs/`.
@@ -25,6 +27,7 @@ The new workflow uses one directory per book under `jobs/`.
 ./pdftoaudio sanitize my-book
 ./pdftoaudio review my-book
 ./pdftoaudio chunk my-book
+./pdftoaudio synthesize my-book --provider google
 ./pdftoaudio status my-book
 ```
 
@@ -39,12 +42,15 @@ jobs/my-book/
   reports/line-map.json
   reports/review.json
   reports/chunk.json
+  reports/synthesize.json
   chunks/001.txt
+  chunks/001.txt.done
   chunks/002.txt
+  audio/001.mp3
   manifest.json
 ```
 
-`sanitize` applies conservative character and whitespace cleanup. `review` does not edit text; it flags suspicious line ranges for later Codex or MLX cleanup. `chunk` splits cleaned text into numbered files sized for TTS requests.
+`sanitize` applies conservative character and whitespace cleanup. `review` does not edit text; it flags suspicious line ranges for later Codex or MLX cleanup. `chunk` splits cleaned text into numbered files sized for TTS requests. `synthesize` converts chunks into MP3 segments.
 
 `chunk` reads `text/cleaned.txt` by default:
 
@@ -59,6 +65,14 @@ During the migration, you can chunk sanitized text before a cleanup backend exis
 ```
 
 The default chunk limit is 4,900 UTF-8 bytes. `chunk` keeps each request-sized file under that byte limit. It prefers sentence endings, then paragraph, line, and whitespace boundaries; if punctuation is missing, it still chunks by size instead of treating the whole run as one sentence.
+
+`synthesize` uses Google TTS for now:
+
+```bash
+./pdftoaudio synthesize my-book --provider google
+```
+
+By default it uses `en-US-Casual-K`, writes MP3 segments under `jobs/my-book/audio/`, and creates `chunks/NNN.txt.done` sidecars after successful synthesis. Put Google credentials in `secrets/key.json` or pass `--credentials path/to/key.json`.
 
 ## Long Sentences
 

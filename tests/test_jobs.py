@@ -103,6 +103,21 @@ class JobWorkspaceTests(unittest.TestCase):
             status["next_command"], "pdftoaudio synthesize my-book --provider google"
         )
 
+    def test_inspect_status_reports_synthesis_complete(self):
+        init_job(self.project_root, "my-book", self.source_pdf)
+        paths = resolve_job(self.project_root, "my-book")
+        paths.raw_text.write_text("raw text", encoding="utf-8")
+        paths.sanitized_text.write_text("sanitized text", encoding="utf-8")
+        paths.review_report.write_text("{}", encoding="utf-8")
+        paths.cleaned_text.write_text("cleaned text", encoding="utf-8")
+        paths.chunk_report.write_text("{}", encoding="utf-8")
+        paths.synthesize_report.write_text("{}", encoding="utf-8")
+
+        status = inspect_status(paths)
+
+        self.assertEqual(status["files"]["reports/synthesize.json"], "ok")
+        self.assertIsNone(status["next_command"])
+
 
 if __name__ == "__main__":
     unittest.main()
