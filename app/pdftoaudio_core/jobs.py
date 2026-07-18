@@ -20,6 +20,7 @@ class JobPaths:
     source_dir: Path
     text_dir: Path
     reports_dir: Path
+    cleanup_dir: Path
     chunks_dir: Path
     audio_dir: Path
     manifest_path: Path
@@ -32,6 +33,12 @@ class JobPaths:
     review_report: Path
     chunk_report: Path
     synthesize_report: Path
+    cleanup_sections: Path
+    cleanup_report: Path
+    cleanup_markdown: Path
+    tts_validation_report: Path
+    finalize_report: Path
+    final_audio: Path
 
 
 def utc_now() -> str:
@@ -52,6 +59,7 @@ def resolve_job(project_root: Path, book: str) -> JobPaths:
     source_dir = job_dir / "source"
     text_dir = job_dir / "text"
     reports_dir = job_dir / "reports"
+    cleanup_dir = job_dir / "cleanup"
     chunks_dir = job_dir / "chunks"
     audio_dir = job_dir / "audio"
     return JobPaths(
@@ -61,6 +69,7 @@ def resolve_job(project_root: Path, book: str) -> JobPaths:
         source_dir=source_dir,
         text_dir=text_dir,
         reports_dir=reports_dir,
+        cleanup_dir=cleanup_dir,
         chunks_dir=chunks_dir,
         audio_dir=audio_dir,
         manifest_path=job_dir / "manifest.json",
@@ -73,6 +82,12 @@ def resolve_job(project_root: Path, book: str) -> JobPaths:
         review_report=reports_dir / "review.json",
         chunk_report=reports_dir / "chunk.json",
         synthesize_report=reports_dir / "synthesize.json",
+        cleanup_sections=cleanup_dir / "sections.json",
+        cleanup_report=reports_dir / "cleanup.json",
+        cleanup_markdown=reports_dir / "cleanup.md",
+        tts_validation_report=reports_dir / "tts-validation.json",
+        finalize_report=reports_dir / "finalize.json",
+        final_audio=audio_dir / "final.mp3",
     )
 
 
@@ -81,6 +96,7 @@ def ensure_job_dirs(paths: JobPaths) -> None:
         paths.source_dir,
         paths.text_dir,
         paths.reports_dir,
+        paths.cleanup_dir,
         paths.chunks_dir,
         paths.audio_dir,
     ):
@@ -175,8 +191,12 @@ STATUS_FILES = (
     ("reports/line-map.json", "line_map_report"),
     ("reports/review.json", "review_report"),
     ("text/cleaned.txt", "cleaned_text"),
+    ("reports/cleanup.json", "cleanup_report"),
+    ("reports/tts-validation.json", "tts_validation_report"),
     ("reports/chunk.json", "chunk_report"),
     ("reports/synthesize.json", "synthesize_report"),
+    ("audio/final.mp3", "final_audio"),
+    ("reports/finalize.json", "finalize_report"),
 )
 
 
@@ -199,6 +219,8 @@ def next_command(paths: JobPaths) -> str | None:
         return f"pdftoaudio chunk {paths.book}"
     if not paths.synthesize_report.exists():
         return f"pdftoaudio synthesize {paths.book} --provider google"
+    if not paths.finalize_report.exists() or not paths.final_audio.exists():
+        return f"pdftoaudio finalize {paths.book}"
     return None
 
 

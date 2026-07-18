@@ -7,6 +7,7 @@ from app.pdftoaudio_core.jobs import (
     inspect_status,
     load_manifest,
     resolve_job,
+    next_command,
     update_step,
 )
 
@@ -24,6 +25,16 @@ class JobWorkspaceTests(unittest.TestCase):
     def test_resolve_job_rejects_path_separators(self):
         with self.assertRaises(ValueError):
             resolve_job(self.project_root, "../bad")
+
+    def test_resolve_job_includes_cleanup_and_finalize_paths(self):
+        paths = resolve_job(self.project_root, "my-book")
+        self.assertEqual(paths.cleanup_dir, self.project_root.resolve() / "jobs/my-book/cleanup")
+        self.assertEqual(paths.cleanup_sections, paths.cleanup_dir / "sections.json")
+        self.assertEqual(paths.cleanup_report, paths.reports_dir / "cleanup.json")
+        self.assertEqual(paths.cleanup_markdown, paths.reports_dir / "cleanup.md")
+        self.assertEqual(paths.tts_validation_report, paths.reports_dir / "tts-validation.json")
+        self.assertEqual(paths.finalize_report, paths.reports_dir / "finalize.json")
+        self.assertEqual(paths.final_audio, paths.audio_dir / "final.mp3")
 
     def test_init_job_creates_workspace_and_manifest(self):
         manifest = init_job(self.project_root, "my-book", self.source_pdf)
@@ -103,7 +114,7 @@ class JobWorkspaceTests(unittest.TestCase):
             status["next_command"], "pdftoaudio synthesize my-book --provider google"
         )
 
-    def test_inspect_status_reports_synthesis_complete(self):
+    def test_inspect_status_suggests_finalize_after_synthesis(self):
         init_job(self.project_root, "my-book", self.source_pdf)
         paths = resolve_job(self.project_root, "my-book")
         paths.raw_text.write_text("raw text", encoding="utf-8")
@@ -116,7 +127,19 @@ class JobWorkspaceTests(unittest.TestCase):
         status = inspect_status(paths)
 
         self.assertEqual(status["files"]["reports/synthesize.json"], "ok")
-        self.assertIsNone(status["next_command"])
+        self.assertEqual(status["next_command"], "pdftoaudio finalize my-book")
+
+    def test_status_is_complete_after_finalization(self):
+        init_job(self.project_root, "my-book", self.source_pdf)
+        paths = resolve_job(self.project_root, "my-book")
+        for path in (
+            paths.raw_text, paths.sanitized_text, paths.review_report,
+            paths.cleaned_text, paths.chunk_report, paths.synthesize_report,
+            paths.final_audio, paths.finalize_report,
+        ):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}", encoding="utf-8")
+        self.assertIsNone(next_command(paths))
 
 
 if __name__ == "__main__":

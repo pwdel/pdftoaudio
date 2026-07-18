@@ -33,8 +33,10 @@ The new workflow uses one directory per book under `jobs/`.
 ./pdftoaudio extract my-book
 ./pdftoaudio sanitize my-book
 ./pdftoaudio review my-book
+./pdftoaudio clean my-book --mode codex
 ./pdftoaudio chunk my-book
 ./pdftoaudio synthesize my-book --provider google
+./pdftoaudio finalize my-book
 ./pdftoaudio status my-book
 ```
 
@@ -45,19 +47,38 @@ jobs/my-book/
   source/original.pdf
   text/raw.txt
   text/sanitized.txt
+  text/cleaned.txt
+  cleanup/sections.json
+  cleanup/input/001.json
+  cleanup/output/001.json
   reports/sanitize.json
   reports/line-map.json
   reports/review.json
+  reports/cleanup.json
+  reports/cleanup.md
+  reports/tts-validation.json
   reports/chunk.json
   reports/synthesize.json
+  reports/finalize.json
   chunks/001.txt
   chunks/001.txt.done
   chunks/002.txt
   audio/001.mp3
+  audio/final.mp3
   manifest.json
 ```
 
-`sanitize` applies conservative character and whitespace cleanup. `review` does not edit text; it flags suspicious line ranges for later Codex or MLX cleanup. `chunk` splits cleaned text into numbered files sized for TTS requests. `synthesize` converts chunks into MP3 segments.
+`sanitize` applies conservative character and whitespace cleanup. `review` flags suspicious line ranges without editing text. `clean --mode codex` repairs extraction damage in resumable sections and records each change. `chunk` splits cleaned text into TTS requests, `synthesize` creates MP3 segments, and `finalize` joins them into one audiobook.
+
+## Codex Cleanup
+
+```bash
+./pdftoaudio clean my-book --mode codex
+```
+
+Cleanup preserves prose meaning and order, joins PDF-wrapped paragraphs, repairs split words, and removes reviewed page furniture. Codex converts dense code listings and tables into spoken explanations while retaining technical meaning. Each section carries a source digest, so reruns reuse completed work and reject stale output.
+
+Use `--section N` to clean one section without assembling the book. Use `--force` after changing sanitized text or cleanup settings. Audit details live in `reports/cleanup.json` and `reports/cleanup.md`.
 
 `chunk` reads `text/cleaned.txt` by default:
 
@@ -65,7 +86,7 @@ jobs/my-book/
 ./pdftoaudio chunk my-book
 ```
 
-During the migration, you can chunk sanitized text before a cleanup backend exists:
+For diagnostics, you can bypass cleanup explicitly:
 
 ```bash
 ./pdftoaudio chunk my-book --source sanitized
@@ -80,6 +101,16 @@ The default chunk limit is 4,900 UTF-8 bytes. `chunk` keeps each request-sized f
 ```
 
 By default it uses `en-US-Casual-K`, writes MP3 segments under `jobs/my-book/audio/`, and creates `chunks/NNN.txt.done` sidecars after successful synthesis. Keep Google credentials outside repositories at `$HOME/.keys/googletexttospeech/gen-lang-client.json`, or pass `--credentials` with another external path.
+
+Before contacting Google, synthesis rejects empty text, replacement characters, unsafe controls, and sentences of 500 characters or more. Literal `<`, `>`, and `&` produce warnings because the current provider sends plain text rather than SSML.
+
+## Final Audio
+
+```bash
+./pdftoaudio finalize my-book
+```
+
+`finalize` verifies the ordered synthesis report and every expected MP3, then uses FFmpeg to create `jobs/my-book/audio/final.mp3`. `stitch` is an alias. The command records inputs, duration, and byte size in `reports/finalize.json`.
 
 ## Long Sentences
 

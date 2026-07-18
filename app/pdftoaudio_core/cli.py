@@ -5,7 +5,9 @@ import sys
 from pathlib import Path
 
 from .chunk import DEFAULT_MAX_BYTES, chunk_job
+from .cleanup import DEFAULT_SECTION_CHARS, clean_job
 from .extract import extract_pdf
+from .finalize import finalize_job
 from .jobs import init_job, inspect_status, resolve_job
 from .review import review_job
 from .sanitize import sanitize_job
@@ -60,6 +62,15 @@ def build_parser() -> argparse.ArgumentParser:
     review_parser.add_argument("book")
     review_parser.add_argument("--force", action="store_true")
 
+    clean_parser = subparsers.add_parser("clean", help="Repair reviewed text with Codex")
+    command_parsers["clean"] = clean_parser
+    clean_parser.add_argument("book")
+    clean_parser.add_argument("--mode", choices=("codex",), default="codex")
+    clean_parser.add_argument("--force", action="store_true")
+    clean_parser.add_argument("--section", type=int)
+    clean_parser.add_argument("--max-chars", type=int, default=DEFAULT_SECTION_CHARS)
+    clean_parser.add_argument("--codex-command", default="codex")
+
     chunk_parser = subparsers.add_parser("chunk", help="Split cleaned text into TTS-sized chunks")
     command_parsers["chunk"] = chunk_parser
     chunk_parser.add_argument("book")
@@ -80,10 +91,16 @@ def build_parser() -> argparse.ArgumentParser:
     synthesize_parser.add_argument("--force", action="store_true")
     synthesize_parser.add_argument("--no-mark-done", action="store_true")
 
+    for command in ("finalize", "stitch"):
+        finalize_parser = subparsers.add_parser(command, help="Join MP3 segments into audio/final.mp3")
+        command_parsers[command] = finalize_parser
+        finalize_parser.add_argument("book")
+        finalize_parser.add_argument("--force", action="store_true")
+
     workspace_parser = subparsers.add_parser(
         "workspace",
         help="Check or create local workspace directories",
-        description="Check project folders for source PDFs, generated jobs, and local secrets.",
+        description="Check project folders for source PDFs and generated jobs. Keep credentials under $HOME/.keys.",
         epilog=(
             "PDF workflow:\n"
             "  1. Run: pdftoaudio workspace --fix\n"
@@ -195,6 +212,24 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             print(f"next: pdftoaudio clean {args.book} --mode codex")
             return 0
 
+        if args.command == "clean":
+            paths = resolve_job(root, args.book)
+            report = clean_job(
+                paths, mode=args.mode, force=args.force, section_id=args.section,
+                max_chars=args.max_chars, codex_command=args.codex_command,
+            )
+            if report["status"] == "partial":
+                print(f"Cleaned section: {report['processed_section']}")
+                print(f"sections: {report['sections']}")
+                return 0
+            print(f"Wrote cleaned text: jobs/{args.book}/text/cleaned.txt")
+            print(f"sections: {report['sections']}")
+            print(f"reused: {report['reused_sections']}")
+            print(f"unresolved: {len(report['unresolved'])}")
+            print(f"report: jobs/{args.book}/reports/cleanup.json")
+            print(f"next: pdftoaudio chunk {args.book}")
+            return 0
+
         if args.command == "chunk":
             paths = resolve_job(root, args.book)
             report = chunk_job(
@@ -225,6 +260,17 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             print(f"created: {created}")
             print(f"skipped: {skipped}")
             print(f"report: jobs/{args.book}/reports/synthesize.json")
+            print(f"next: pdftoaudio finalize {args.book}")
+            return 0
+
+        if args.command in {"finalize", "stitch"}:
+            paths = resolve_job(root, args.book)
+            report = finalize_job(paths, force=args.force)
+            print(f"Wrote final audio: jobs/{args.book}/audio/final.mp3")
+            print(f"segments: {report['segments']}")
+            print(f"duration: {report['duration_seconds']:.2f} seconds")
+            print(f"report: jobs/{args.book}/reports/finalize.json")
+            print("next: audiobook complete")
             return 0
 
         if args.command == "workspace":
@@ -233,7 +279,7 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
         parser.error(f"Command not wired yet: {args.command}")
         return 2
 
-    except (FileNotFoundError, FileExistsError, ModuleNotFoundError, ValueError) as exc:
+    except (FileNotFoundError, FileExistsError, ModuleNotFoundError, RuntimeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 

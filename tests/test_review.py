@@ -40,7 +40,7 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("hyphenated_line_break", codes)
         self.assertIn("table_like_block", codes)
         self.assertIn("long_sentence", codes)
-        self.assertIn("non_ascii_character", codes)
+        self.assertNotIn("non_ascii_character", codes)
 
     def test_review_text_flags_multiline_long_sentence_with_line_range(self):
         text = ("first line " * 28).strip() + "\n" + ("second line " * 28).strip() + "."
@@ -50,6 +50,20 @@ class ReviewTests(unittest.TestCase):
 
         self.assertEqual(long_sentence["line_start"], 1)
         self.assertEqual(long_sentence["line_end"], 2)
+
+    def test_review_accepts_readable_unicode_punctuation(self):
+        report = review_text("“It’s useful—really useful…” Café.\n", "book")
+        self.assertNotIn("odd_unicode", {item["code"] for item in report["issues"]})
+
+    def test_review_flags_watermark_spacing_and_tts_sensitive_text(self):
+        text = "Prepared exclusively for Zach\np a g e 2 6\nUse A & B < C.\n"
+        codes = {item["code"] for item in review_text(text, "book")["issues"]}
+        self.assertTrue({"watermark", "irregular_spacing", "tts_sensitive_character"} <= codes)
+
+    def test_review_flags_repeated_short_page_furniture(self):
+        text = "Chapter One\nBody A.\nHeader Title\n\nChapter Two\nBody B.\nHeader Title\n"
+        issues = review_text(text, "book")["issues"]
+        self.assertTrue(any(item["code"] == "repeated_page_furniture" for item in issues))
 
     def test_review_job_writes_report_and_updates_manifest(self):
         self.paths.sanitized_text.write_text("1\nContent\n", encoding="utf-8")
