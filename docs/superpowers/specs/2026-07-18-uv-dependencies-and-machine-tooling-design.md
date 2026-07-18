@@ -2,7 +2,7 @@
 
 ## Objective
 
-Make PDF-to-audio development reproducible with uv while keeping broadly useful machine tools in `machinesetup`. Install and verify the dependencies on the current Mac without managing Google credentials.
+Make PDF-to-audio development reproducible with uv while keeping broadly useful machine tools in `machinesetup`. Install and verify the dependencies on the current Mac while securely referencing an existing Google credential outside every repository.
 
 ## Dependency Boundary
 
@@ -34,7 +34,7 @@ uv sync
 uv run python -m unittest discover -s tests -v
 ```
 
-`.envrc` will expose the project environment and existing `PYTHONPATH` behavior without creating a virtual environment through `python -m venv`. Documentation will use uv commands consistently. `secrets/key.json` remains optional and user-managed.
+`.envrc` will expose the project environment and existing `PYTHONPATH` behavior without creating a virtual environment through `python -m venv`. Documentation will use uv commands consistently. Google authentication will use `$HOME/.keys/googletexttospeech/gen-lang-client.json` unless `GOOGLE_APPLICATION_CREDENTIALS` is already set. The credential will never be copied into the repository, and no username-specific absolute path will be stored in source or documentation.
 
 ## Machine Setup Changes
 
@@ -44,6 +44,8 @@ The macOS and Linux documentation, root README, objective checklist, and verific
 
 The existing uv installation is already correct in both setup scripts. The change will retain it and make its presence explicit in documentation and verification rather than adding a second installation path.
 
+Both installers will create `$HOME/.keys` with mode `700`, add `.keys/` to a managed global Git ignore file, and configure Git's `core.excludesFile` to use that file. This is defense-in-depth for home-directory repositories; credentials must still remain physically outside project repositories.
+
 ## Current Machine Installation
 
 On the current Mac:
@@ -51,8 +53,9 @@ On the current Mac:
 1. Install Homebrew `ffmpeg`.
 2. Replace the broken project `.venv` with a uv-managed environment using a stable supported Python.
 3. Run `uv sync` from the repository.
-4. Verify `ffmpeg`, `ffprobe`, `pypdf`, Google Cloud Text-to-Speech, protobuf, and pydub.
-5. Run the complete local test suite.
+4. Tighten `$HOME/.keys/googletexttospeech/gen-lang-client.json` to mode `600` without reading its contents.
+5. Verify `ffmpeg`, `ffprobe`, `pypdf`, Google Cloud Text-to-Speech, protobuf, and pydub.
+6. Run the complete local test suite.
 
 Recreating `.venv` is safe because it is generated project state. No source documents, generated jobs, audio, or secrets will be deleted.
 
@@ -62,9 +65,10 @@ Recreating `.venv` is safe because it is generated project state. No source docu
 - `uv sync --locked` must succeed after lock generation.
 - Both machine setup shell scripts must pass syntax checking.
 - The project test suite must pass inside the uv environment.
-- Google synthesis will not be called because credentials are intentionally out of scope.
+- Credential creation and Google synthesis calls remain out of scope; configuration and permissions for the existing credential are included.
+- Verification must never print or parse the credential contents.
 - The machine setup repository's pre-existing modifications must remain intact.
 
 ## Scope
 
-This work does not implement MP3 finalization, obtain Google credentials, start Docker, or change application behavior. It only establishes dependency ownership, installs required local tooling, and updates setup automation and documentation.
+This work does not implement MP3 finalization, create Google credentials, start Docker, or call Google APIs. It only establishes dependency ownership, installs required local tooling, secures the existing credential path, and updates setup automation and documentation.

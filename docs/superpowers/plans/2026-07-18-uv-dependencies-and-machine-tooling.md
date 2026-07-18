@@ -16,7 +16,9 @@
 - Keep PyYAML as the only baseline Python library in `machinesetup`.
 - Install the FFmpeg executable through machine setup on both macOS and Linux.
 - Preserve all pre-existing uncommitted `machinesetup` changes for OBS Studio and asciinema.
-- Do not create, read, or modify `secrets/key.json`.
+- Never store credentials inside this or any other repository.
+- Reference the existing credential only as `$HOME/.keys/googletexttospeech/gen-lang-client.json`; never hard-code a username.
+- Do not read or print the credential contents.
 - Do not call Google Cloud Text-to-Speech during verification.
 
 ---
@@ -81,9 +83,11 @@ fi
 
 export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 
-if [ -f "$PWD/secrets/key.json" ]; then
-  export GOOGLE_APPLICATION_CREDENTIALS="$PWD/secrets/key.json"
+GOOGLE_TTS_KEY="$HOME/.keys/googletexttospeech/gen-lang-client.json"
+if [ -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" ] && [ -f "$GOOGLE_TTS_KEY" ]; then
+  export GOOGLE_APPLICATION_CREDENTIALS="$GOOGLE_TTS_KEY"
 fi
+unset GOOGLE_TTS_KEY
 ```
 
 The setup documentation will instruct users to run `uv sync` after `direnv allow`; `.envrc` must not mutate the environment by installing packages.
@@ -105,7 +109,7 @@ Expected: no active setup instructions or source messages refer to the deleted f
 
 - [ ] **Step 5: Update project setup documentation**
 
-In `REQUIREMENTS.md`, describe `uv`, Python 3.11–3.13, and system FFmpeg as machine tools. Replace the pip setup and requirements-regeneration sections with:
+In `REQUIREMENTS.md`, describe `uv`, Python 3.11–3.13, system FFmpeg, and the external credential path as machine requirements. State explicitly that credentials must never be copied into a repository. Replace the pip setup and requirements-regeneration sections with:
 
 ````markdown
 ## Setup
@@ -128,6 +132,8 @@ Add or remove project packages with `uv add` and `uv remove`. Commit both `pypro
 ````
 
 Add a concise setup block near the top of `README.md` using `direnv allow` and `uv sync --locked` before the job workflow.
+
+Replace active references to `secrets/key.json` with `$HOME/.keys/googletexttospeech/gen-lang-client.json`. Keep the CLI's `--credentials` option documented as an override, but show only paths outside the repository.
 
 - [ ] **Step 6: Verify project metadata and documentation**
 
@@ -159,10 +165,11 @@ git commit -m "Migrate project dependencies to uv"
 - Modify: `/Users/patrick/Projects/machinesetup/LINUX/LINUX.md`
 - Modify: `/Users/patrick/Projects/machinesetup/README.md`
 - Modify: `/Users/patrick/Projects/machinesetup/OBJECTIVE.md`
+- Create or modify at install time: `$HOME/.gitignore_global`
 
 **Interfaces:**
 - Consumes: existing Homebrew installation and verification conventions in both installers
-- Produces: `ffmpeg` and `ffprobe` executables available on `PATH`; documentation that keeps uv and PyYAML ownership explicit
+- Produces: `ffmpeg` and `ffprobe` executables available on `PATH`; `$HOME/.keys` mode `700`; global Git ignore coverage for `.keys/`; documentation that keeps uv and PyYAML ownership explicit
 
 - [ ] **Step 1: Record the dirty-worktree baseline before editing**
 
@@ -230,21 +237,35 @@ In `OBJECTIVE.md`, add:
 - [x] Install and document FFmpeg media tooling
 ```
 
-- [ ] **Step 5: Verify scripts and preservation of prior work**
+- [ ] **Step 5: Add external credential-directory safeguards to both installers**
+
+After shell initialization in each installer, add:
+
+```bash
+mkdir -p "$HOME/.keys"
+chmod 700 "$HOME/.keys"
+GLOBAL_GITIGNORE="$HOME/.gitignore_global"
+append_if_missing "$GLOBAL_GITIGNORE" '.keys/'
+git config --global core.excludesFile "$GLOBAL_GITIGNORE"
+```
+
+Document `$HOME/.keys` as the location for external credentials in both platform guides. Explain that `.keys/` is globally ignored as defense-in-depth, permissions are restricted, and credentials must never be copied into project repositories.
+
+- [ ] **Step 6: Verify scripts and preservation of prior work**
 
 Run:
 
 ```bash
 bash -n /Users/patrick/Projects/machinesetup/MACOS/install.sh
 bash -n /Users/patrick/Projects/machinesetup/LINUX/install.sh
-rg -n 'brew install.*uv.*ffmpeg|ffmpeg -version|ffprobe -version|PyYAML' /Users/patrick/Projects/machinesetup
+rg -n 'brew install.*uv.*ffmpeg|ffmpeg -version|ffprobe -version|PyYAML|gitignore_global|\.keys/' /Users/patrick/Projects/machinesetup
 git -C /Users/patrick/Projects/machinesetup diff --check
 git -C /Users/patrick/Projects/machinesetup diff --stat
 ```
 
-Expected: both syntax checks and the whitespace check pass; uv, FFmpeg, ffprobe, and PyYAML are documented; the existing OBS/asciinema changes remain in the diff.
+Expected: both syntax checks and the whitespace check pass; uv, FFmpeg, ffprobe, PyYAML, and external credential safeguards are documented; the existing OBS/asciinema changes remain in the diff.
 
-- [ ] **Step 6: Leave the combined dirty branch uncommitted for owner review**
+- [ ] **Step 7: Leave the combined dirty branch uncommitted for owner review**
 
 Because all six target files already contain user-owned uncommitted work, do not create a commit that silently combines unrelated OBS/asciinema and FFmpeg changes. Report the final diff and let the repository owner decide whether to commit the branch together or split it interactively.
 
@@ -272,7 +293,31 @@ ffprobe -version
 
 Expected: Homebrew succeeds and both commands print version information.
 
-- [ ] **Step 2: Preserve the broken environment before replacement**
+- [ ] **Step 2: Secure the existing external credential without reading it**
+
+Run:
+
+```bash
+mkdir -p "$HOME/.keys/googletexttospeech"
+chmod 700 "$HOME/.keys" "$HOME/.keys/googletexttospeech"
+chmod 600 "$HOME/.keys/googletexttospeech/gen-lang-client.json"
+stat -f '%N mode=%Sp' "$HOME/.keys" "$HOME/.keys/googletexttospeech" "$HOME/.keys/googletexttospeech/gen-lang-client.json"
+```
+
+Expected: both directories report `drwx------` and the JSON reports `-rw-------`. Do not use commands that output file contents.
+
+- [ ] **Step 3: Configure the current global Git ignore**
+
+Run the same idempotent operations defined in Task 2, then verify:
+
+```bash
+git config --global --get core.excludesFile
+rg -n '^\.keys/$' "$HOME/.gitignore_global"
+```
+
+Expected: Git reports `$HOME/.gitignore_global` and the file contains exactly one `.keys/` entry.
+
+- [ ] **Step 4: Preserve the broken environment before replacement**
 
 Resolve a temporary backup directory and move only the project `.venv` into it:
 
@@ -284,7 +329,7 @@ printf 'Old environment preserved at %s\n' "$PDFAUDIO_VENV_BACKUP/.venv"
 
 Expected: the old generated environment remains recoverable under `/tmp`; no source or job data moves.
 
-- [ ] **Step 3: Sync the locked environment with Python 3.12**
+- [ ] **Step 5: Sync the locked environment with Python 3.12**
 
 Run from the project root:
 
@@ -295,7 +340,7 @@ uv sync --locked --python 3.12
 
 Expected: uv creates `.venv` and installs all locked dependencies.
 
-- [ ] **Step 4: Verify dependency imports without credentials or network calls**
+- [ ] **Step 6: Verify dependency imports without credentials or network calls**
 
 Run:
 
@@ -304,9 +349,9 @@ uv run python -c 'import pypdf, google.cloud.texttospeech, google.protobuf, pydu
 uv pip check
 ```
 
-Expected: imports print `project imports: ok`; `uv pip check` reports no broken requirements. Importing the Google client library must not instantiate a client or call its API.
+Expected: imports print `project imports: ok`; `uv pip check` reports no broken requirements. Importing the Google client library must not instantiate a client or call its API. Verify that `GOOGLE_APPLICATION_CREDENTIALS` expands from `$HOME`, but do not print or parse the referenced file.
 
-- [ ] **Step 5: Run the complete local test suite**
+- [ ] **Step 7: Run the complete local test suite**
 
 Run:
 
@@ -316,7 +361,7 @@ uv run python -m unittest discover -s tests -v
 
 Expected: all tests pass without Google credentials.
 
-- [ ] **Step 6: Refresh and verify the codebase graph after repository changes**
+- [ ] **Step 8: Refresh and verify the codebase graph after repository changes**
 
 Run:
 
