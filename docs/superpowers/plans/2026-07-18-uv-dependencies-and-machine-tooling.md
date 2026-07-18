@@ -6,13 +6,13 @@
 
 **Architecture:** `pdftoaudio` will own its Python dependency declaration and lock in `pyproject.toml` and `uv.lock`. The separate `machinesetup` repository will continue to own cross-project executables, installing FFmpeg beside its existing uv formula while retaining PyYAML as the only baseline Python library.
 
-**Tech Stack:** uv, Python 3.12, PEP 621 `pyproject.toml`, Homebrew, Bash, FFmpeg, unittest
+**Tech Stack:** uv, Python 3.14, PEP 621 `pyproject.toml`, Homebrew, Bash, FFmpeg, unittest
 
 ## Global Constraints
 
-- Support Python 3.11 through 3.13; use Python 3.12 for the current local environment.
+- Support Python 3.11 through 3.14; use uv-managed Python 3.14 for the current local environment.
 - Use `pyproject.toml` and `uv.lock` as the only Python dependency authority.
-- Keep `pypdf`, `google-cloud-texttospeech`, `protobuf`, and `pydub` project-scoped.
+- Keep `pypdf`, `google-cloud-texttospeech`, and `protobuf` project-scoped.
 - Keep PyYAML as the only baseline Python library in `machinesetup`.
 - Install the FFmpeg executable through machine setup on both macOS and Linux.
 - Preserve all pre-existing uncommitted `machinesetup` changes for OBS Studio and asciinema.
@@ -36,7 +36,7 @@
 
 **Interfaces:**
 - Consumes: existing Python imports from `app/pdftoaudio_core/extract.py` and `app/pdftoaudio_core/synthesize.py`
-- Produces: `uv sync --locked` creates `.venv` with `pypdf`, `google-cloud-texttospeech`, `protobuf`, and `pydub`
+- Produces: `uv sync --locked` creates `.venv` with `pypdf`, `google-cloud-texttospeech`, and `protobuf`
 
 - [ ] **Step 1: Add project metadata with the existing application dependency versions**
 
@@ -48,11 +48,10 @@ name = "pdftoaudio"
 version = "0.1.0"
 description = "Convert PDF books into chunked text and synthesized audio"
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.15"
 dependencies = [
   "google-cloud-texttospeech==2.18.0",
   "protobuf==5.27.5",
-  "pydub==0.25.1",
   "pypdf==5.1.0",
 ]
 ```
@@ -64,7 +63,7 @@ Do not carry forward the `ffmpeg==1.4` or `ffprobe==0.5` Python packages. They a
 Run:
 
 ```bash
-uv lock --python 3.12
+uv lock --python 3.14
 uv lock --check
 ```
 
@@ -75,7 +74,7 @@ Expected: `uv.lock` is created and the check exits successfully.
 Replace `.envrc` with:
 
 ```bash
-export UV_PYTHON=3.12
+export UV_PYTHON=3.14
 
 if [ -d "$PWD/.venv" ]; then
   source "$PWD/.venv/bin/activate"
@@ -109,7 +108,7 @@ Expected: no active setup instructions or source messages refer to the deleted f
 
 - [ ] **Step 5: Update project setup documentation**
 
-In `REQUIREMENTS.md`, describe `uv`, Python 3.11–3.13, system FFmpeg, and the external credential path as machine requirements. State explicitly that credentials must never be copied into a repository. Replace the pip setup and requirements-regeneration sections with:
+In `REQUIREMENTS.md`, describe `uv`, Python 3.11–3.14, system FFmpeg, and the external credential path as machine requirements. State explicitly that credentials must never be copied into a repository. Replace the pip setup and requirements-regeneration sections with:
 
 ````markdown
 ## Setup
@@ -329,13 +328,13 @@ printf 'Old environment preserved at %s\n' "$PDFAUDIO_VENV_BACKUP/.venv"
 
 Expected: the old generated environment remains recoverable under `/tmp`; no source or job data moves.
 
-- [ ] **Step 5: Sync the locked environment with Python 3.12**
+- [ ] **Step 5: Sync the locked environment with uv-managed Python 3.14**
 
 Run from the project root:
 
 ```bash
-uv python install 3.12
-uv sync --locked --python 3.12
+uv python install 3.14
+uv sync --locked --python 3.14
 ```
 
 Expected: uv creates `.venv` and installs all locked dependencies.
@@ -345,7 +344,7 @@ Expected: uv creates `.venv` and installs all locked dependencies.
 Run:
 
 ```bash
-uv run python -c 'import pypdf, google.cloud.texttospeech, google.protobuf, pydub; print("project imports: ok")'
+uv run python -c 'import pypdf, google.cloud.texttospeech, google.protobuf; print("project imports: ok")'
 uv pip check
 ```
 

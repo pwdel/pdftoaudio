@@ -20,12 +20,12 @@ services:
       context: .
       dockerfile: google.Dockerfile
     environment:
-      - GOOGLE_APPLICATION_CREDENTIALS=/secrets/key.json
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/googletexttospeech.json
     volumes:
       # - TEXT_FILE=${TEXT_FILE}
       - ./app:/app
       - ./audio:/audio
-      - ./secrets:/secrets
+      - ${HOME}/.keys/googletexttospeech/gen-lang-client.json:/run/secrets/googletexttospeech.json:ro
       - ./text:/text
     working_dir: /app
     stdin_open: true

@@ -204,7 +204,7 @@ class CliTests(unittest.TestCase):
                 "--language-code",
                 "en-US",
                 "--credentials",
-                "secrets/key.json",
+                "~/.keys/googletexttospeech/gen-lang-client.json",
                 "--force",
                 "--no-mark-done",
             ]
@@ -219,7 +219,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(kwargs["provider"], "google")
         self.assertEqual(kwargs["voice"], "en-US-Test")
         self.assertEqual(kwargs["language_code"], "en-US")
-        self.assertEqual(kwargs["credentials"], Path("secrets/key.json"))
+        self.assertEqual(
+            kwargs["credentials"],
+            Path("~/.keys/googletexttospeech/gen-lang-client.json"),
+        )
         self.assertTrue(kwargs["force"])
         self.assertFalse(kwargs["mark_done"])
 

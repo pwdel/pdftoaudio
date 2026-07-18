@@ -11,9 +11,8 @@ Make PDF-to-audio development reproducible with uv while keeping broadly useful 
 - `pypdf`
 - `google-cloud-texttospeech`
 - `protobuf`
-- `pydub`
 
-These dependencies belong in `pyproject.toml` and `uv.lock`. The existing `requirements.in` and `requirements.txt` files will be removed so uv is the only dependency authority. The project will use a uv-managed `.venv` and a supported stable Python version rather than the currently broken Homebrew Python 3.14 environment.
+These dependencies belong in `pyproject.toml` and `uv.lock`. The existing `requirements.in` and `requirements.txt` files will be removed so uv is the only dependency authority. The project will use a uv-managed Python 3.14 `.venv` rather than the currently broken Homebrew Python 3.14 environment.
 
 `machinesetup` owns generally useful machine-level tools and baseline Python libraries:
 
@@ -51,10 +50,10 @@ Both installers will create `$HOME/.keys` with mode `700`, add `.keys/` to a man
 On the current Mac:
 
 1. Install Homebrew `ffmpeg`.
-2. Replace the broken project `.venv` with a uv-managed environment using a stable supported Python.
+2. Replace the broken project `.venv` with a uv-managed Python 3.14 environment.
 3. Run `uv sync` from the repository.
 4. Tighten `$HOME/.keys/googletexttospeech/gen-lang-client.json` to mode `600` without reading its contents.
-5. Verify `ffmpeg`, `ffprobe`, `pypdf`, Google Cloud Text-to-Speech, protobuf, and pydub.
+5. Verify `ffmpeg`, `ffprobe`, `pypdf`, Google Cloud Text-to-Speech, and protobuf.
 6. Run the complete local test suite.
 
 Recreating `.venv` is safe because it is generated project state. No source documents, generated jobs, audio, or secrets will be deleted.

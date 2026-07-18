@@ -12,9 +12,16 @@ Put source PDFs in `books/`:
 books/my-book.pdf
 ```
 
-Generated job files are written under `jobs/<book>/`. The repository keeps `*.pdf`, `books/*`, `jobs/`, and `secrets/*` in `.gitignore` so source PDFs, generated text, audio, and credentials do not get checked into GitHub by accident.
+Generated job files are written under `jobs/<book>/`. The repository keeps `*.pdf`, `books/*`, and `jobs/` in `.gitignore` so source PDFs, generated text, and audio do not get checked into GitHub by accident. Credentials belong outside repositories under `$HOME/.keys/`.
 
 Machine setup lives in `REQUIREMENTS.md`.
+
+Set up the locked Python environment with uv:
+
+```bash
+direnv allow
+uv sync --locked
+```
 
 ## Job CLI Workflow
 
@@ -72,7 +79,7 @@ The default chunk limit is 4,900 UTF-8 bytes. `chunk` keeps each request-sized f
 ./pdftoaudio synthesize my-book --provider google
 ```
 
-By default it uses `en-US-Casual-K`, writes MP3 segments under `jobs/my-book/audio/`, and creates `chunks/NNN.txt.done` sidecars after successful synthesis. Put Google credentials in `secrets/key.json` or pass `--credentials path/to/key.json`.
+By default it uses `en-US-Casual-K`, writes MP3 segments under `jobs/my-book/audio/`, and creates `chunks/NNN.txt.done` sidecars after successful synthesis. Keep Google credentials outside repositories at `$HOME/.keys/googletexttospeech/gen-lang-client.json`, or pass `--credentials` with another external path.
 
 ## Long Sentences
 

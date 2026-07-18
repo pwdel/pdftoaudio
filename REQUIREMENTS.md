@@ -2,34 +2,32 @@
 
 ## Machine Tools
 
-- Python 3.11 or newer.
+- Python 3.11 through 3.14; the local uv environment uses Python 3.14.
 - `direnv` for automatic local environment activation.
-- A local virtual environment in `.venv/`; `.envrc` creates it on first allow.
-- Google Cloud credentials for hosted synthesis, usually `secrets/key.json`.
+- `uv` for Python installation, dependency locking, and the local `.venv/`.
+- System `ffmpeg` and `ffprobe` executables for media inspection and future MP3 stitching.
+- Google Cloud credentials for hosted synthesis at `$HOME/.keys/googletexttospeech/gen-lang-client.json`.
 - Google Cloud Text-to-Speech API enabled for the project behind those credentials.
 - Docker is optional and only needed for the legacy `./read` workflow.
-- `ffmpeg` is optional for now; it will matter when final MP3 stitching moves into the new CLI.
 
 ## Setup
 
 ```bash
 direnv allow
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+uv sync --locked
 ```
 
-Put Google credentials here if you want direnv to expose them automatically:
-
-```text
-secrets/key.json
-```
-
-The repository ignores `secrets/`, `jobs/`, `books/*`, generated audio, and local Python environments.
-
-## Regenerating Requirements
-
-`requirements.txt` is generated from `requirements.in` with hashes:
+Run project commands and tests through the synced environment:
 
 ```bash
-uv pip compile requirements.in --generate-hashes --output-file requirements.txt
+uv run ./pdftoaudio help
+uv run python -m unittest discover -s tests -v
 ```
+
+Keep credentials outside every repository. `.envrc` uses `$HOME/.keys/googletexttospeech/gen-lang-client.json` when it exists and respects an existing `GOOGLE_APPLICATION_CREDENTIALS` override. Never copy a service-account JSON file into this project.
+
+The repository ignores `jobs/`, `books/*`, generated audio, and local Python environments.
+
+## Dependency updates
+
+Add or remove project packages with `uv add` and `uv remove`. Commit both `pyproject.toml` and `uv.lock` after dependency changes.

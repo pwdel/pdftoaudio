@@ -1,11 +1,7 @@
-import os
 from google.cloud import texttospeech
 
 
 def test_google_tts():
-    # Authenticate using the service account key
-    os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = '/secrets/key.json'
-
     try:
         # Read the contents of the test.txt file
         with open("../text/test.txt", "r") as file:

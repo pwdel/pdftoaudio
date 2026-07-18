@@ -48,7 +48,7 @@ def create_google_synthesizer(
     except ModuleNotFoundError as exc:
         raise ModuleNotFoundError(
             "google-cloud-texttospeech is required for provider 'google'. "
-            "Install dependencies with: python -m pip install -r requirements.txt"
+            "Install project dependencies with: uv sync"
         ) from exc
 
     client = texttospeech.TextToSpeechClient()
