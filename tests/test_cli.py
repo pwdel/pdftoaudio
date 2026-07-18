@@ -70,6 +70,13 @@ class CliTests(unittest.TestCase):
         self.assertIn("--credentials", stdout)
         self.assertEqual(stderr, "")
 
+    def test_help_command_prints_clean_help(self):
+        code, stdout, stderr = self.run_cli(["help", "clean"])
+        self.assertEqual(code, 0)
+        self.assertIn("--section", stdout)
+        self.assertIn("--codex-command", stdout)
+        self.assertEqual(stderr, "")
+
     def test_help_command_rejects_unknown_topic(self):
         code, stdout, stderr = self.run_cli(["help", "missing"])
 

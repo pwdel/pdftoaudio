@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from .chunk import DEFAULT_MAX_BYTES, chunk_job
+from .cleanup import DEFAULT_SECTION_CHARS, clean_job
 from .extract import extract_pdf
 from .jobs import init_job, inspect_status, resolve_job
 from .review import review_job
@@ -59,6 +60,15 @@ def build_parser() -> argparse.ArgumentParser:
     command_parsers["review"] = review_parser
     review_parser.add_argument("book")
     review_parser.add_argument("--force", action="store_true")
+
+    clean_parser = subparsers.add_parser("clean", help="Repair reviewed text with Codex")
+    command_parsers["clean"] = clean_parser
+    clean_parser.add_argument("book")
+    clean_parser.add_argument("--mode", choices=("codex",), default="codex")
+    clean_parser.add_argument("--force", action="store_true")
+    clean_parser.add_argument("--section", type=int)
+    clean_parser.add_argument("--max-chars", type=int, default=DEFAULT_SECTION_CHARS)
+    clean_parser.add_argument("--codex-command", default="codex")
 
     chunk_parser = subparsers.add_parser("chunk", help="Split cleaned text into TTS-sized chunks")
     command_parsers["chunk"] = chunk_parser
@@ -195,6 +205,24 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             print(f"next: pdftoaudio clean {args.book} --mode codex")
             return 0
 
+        if args.command == "clean":
+            paths = resolve_job(root, args.book)
+            report = clean_job(
+                paths, mode=args.mode, force=args.force, section_id=args.section,
+                max_chars=args.max_chars, codex_command=args.codex_command,
+            )
+            if report["status"] == "partial":
+                print(f"Cleaned section: {report['processed_section']}")
+                print(f"sections: {report['sections']}")
+                return 0
+            print(f"Wrote cleaned text: jobs/{args.book}/text/cleaned.txt")
+            print(f"sections: {report['sections']}")
+            print(f"reused: {report['reused_sections']}")
+            print(f"unresolved: {len(report['unresolved'])}")
+            print(f"report: jobs/{args.book}/reports/cleanup.json")
+            print(f"next: pdftoaudio chunk {args.book}")
+            return 0
+
         if args.command == "chunk":
             paths = resolve_job(root, args.book)
             report = chunk_job(
@@ -233,7 +261,7 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
         parser.error(f"Command not wired yet: {args.command}")
         return 2
 
-    except (FileNotFoundError, FileExistsError, ModuleNotFoundError, ValueError) as exc:
+    except (FileNotFoundError, FileExistsError, ModuleNotFoundError, RuntimeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 
