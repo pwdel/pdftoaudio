@@ -9,6 +9,10 @@
 - [x] UTF-8 byte-safe chunking
 - [x] Resumable Google TTS synthesis
 - [x] FFmpeg finalization with `finalize` and `stitch`
+- [x] Editable structure-aware chapter plans
+- [x] Apple-compatible AAC M4B output with embedded chapters
+- [x] Book metadata and optional cover artwork
+- [x] MP3 compatibility output retained alongside M4B
 - [x] External-only credentials under `$HOME/.keys`
 - [x] uv-managed Python environment
 

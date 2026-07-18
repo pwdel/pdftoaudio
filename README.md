@@ -34,6 +34,7 @@ The new workflow uses one directory per book under `jobs/`.
 ./pdftoaudio sanitize my-book
 ./pdftoaudio review my-book
 ./pdftoaudio clean my-book --mode codex
+./pdftoaudio chapters my-book
 ./pdftoaudio chunk my-book
 ./pdftoaudio synthesize my-book --provider google
 ./pdftoaudio finalize my-book
@@ -51,6 +52,8 @@ jobs/my-book/
   cleanup/sections.json
   cleanup/input/001.json
   cleanup/output/001.json
+  book.json
+  chapters.json
   reports/sanitize.json
   reports/line-map.json
   reports/review.json
@@ -60,15 +63,17 @@ jobs/my-book/
   reports/chunk.json
   reports/synthesize.json
   reports/finalize.json
+  reports/finalize-chapters.ffmetadata
   chunks/001.txt
   chunks/001.txt.done
   chunks/002.txt
   audio/001.mp3
   audio/final.mp3
+  audio/final.m4b
   manifest.json
 ```
 
-`sanitize` applies conservative character and whitespace cleanup. `review` flags suspicious line ranges without editing text. `clean --mode codex` repairs extraction damage in resumable sections and records each change. `chunk` splits cleaned text into TTS requests, `synthesize` creates MP3 segments, and `finalize` joins them into one audiobook.
+`sanitize` applies conservative character and whitespace cleanup. `review` flags suspicious line ranges without editing text. `clean --mode codex` repairs extraction damage in resumable sections and records each change. `chapters` creates an editable structure plan. `chunk` splits each included chapter into TTS requests, `synthesize` creates MP3 segments, and `finalize` publishes MP3 and M4B audiobooks.
 
 ## Codex Cleanup
 
@@ -79,6 +84,39 @@ jobs/my-book/
 Cleanup preserves prose meaning and order, joins PDF-wrapped paragraphs, repairs split words, and removes reviewed page furniture. Codex converts dense code listings and tables into spoken explanations while retaining technical meaning. Each section carries a source digest, so reruns reuse completed work and reject stale output.
 
 Use `--section N` to clean one section without assembling the book. Use `--force` after changing sanitized text or cleanup settings. Audit details live in `reports/cleanup.json` and `reports/cleanup.md`.
+
+## Chapters and Book Metadata
+
+```bash
+./pdftoaudio chapters my-book
+```
+
+The command writes `book.json` and `chapters.json` in the job directory. Review both files before paid synthesis. You can edit titles, chapter types, inclusion flags, authors, narrator, description, language, genre, and the optional cover path. Leave chapter offsets and the source digest unchanged.
+
+Testimonials, copyright pages, contents, prefaces, introductions, and other front matter become named chapters by default. To omit them before chunking and avoid their TTS cost, run:
+
+```bash
+./pdftoaudio chapters my-book --force --exclude-front-matter
+```
+
+`chunk` validates the chapter plan against `text/cleaned.txt`. It never combines text from two chapters in one TTS request. If cleaned text changes, regenerate the plan before chunking.
+
+Example `book.json`:
+
+```json
+{
+  "schema_version": 1,
+  "title": "The Pragmatic Programmer",
+  "authors": ["Andrew Hunt", "David Thomas"],
+  "narrator": "Google en-US-Casual-K",
+  "description": "",
+  "language": "en-US",
+  "genre": "Audiobook",
+  "cover": "/path/outside/the/repository/cover.jpg"
+}
+```
+
+Use a JPEG or PNG cover. The pipeline reads the image from its existing location and does not copy it into the repository.
 
 `chunk` reads `text/cleaned.txt` by default:
 
@@ -110,7 +148,22 @@ Before contacting Google, synthesis rejects empty text, replacement characters, 
 ./pdftoaudio finalize my-book
 ```
 
-`finalize` verifies the ordered synthesis report and every expected MP3, then uses FFmpeg to create `jobs/my-book/audio/final.mp3`. `stitch` is an alias. The command records inputs, duration, and byte size in `reports/finalize.json`.
+`finalize` verifies the ordered synthesis report and every expected MP3. It produces:
+
+- `audio/final.mp3`, the broad-compatibility copy of the synthesized segments.
+- `audio/final.m4b`, an AAC audiobook with embedded chapter timestamps, book metadata, and optional cover art.
+
+M4B uses the MPEG-4 audio container and the `.m4b` extension so audiobook applications treat it as a book instead of a song. FFmpeg encodes AAC at 64 kbps. The command uses ffprobe to verify duration, size, codec, chapter order, timestamps, and requested cover art before publishing the file.
+
+`stitch` is an alias. Use `--cover PATH` to override the cover in `book.json` for one run. Use `--no-m4b` only when you need the legacy MP3 output. The command records both outputs and embedded chapters in `reports/finalize.json`.
+
+## Listening on iPhone and Other Platforms
+
+Use Apple Books as the default player on iPhone, iPad, Mac, Apple Watch, and CarPlay. Import `final.m4b` through Books on a Mac, then use iCloud or Finder audiobook sync to move it to an iPhone. Apple documents [audiobook import](https://support.apple.com/guide/books/import-books-audiobooks-or-pdfs-ibkseed72068/mac) and [Finder syncing](https://support.apple.com/102471).
+
+[BookPlayer](https://github.com/TortugaPower/BookPlayer) is a free, open-source iPhone alternative that imports M4B, M4A, and MP3 files from Files, AirDrop, and other applications. VLC provides a free cross-platform fallback. [Audiobookshelf](https://github.com/advplyr/audiobookshelf) adds a self-hosted library and cross-device progress when you need server-backed listening.
+
+Apple Podcasts is designed around podcast feeds. It is not the default application for local audiobook files.
 
 ## Long Sentences
 
