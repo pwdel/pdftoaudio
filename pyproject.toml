@@ -1,0 +1,11 @@
+[project]
+name = "pdftoaudio"
+version = "0.1.0"
+description = "Convert PDF books into chunked text and synthesized audio"
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+  "google-cloud-texttospeech==2.18.0",
+  "protobuf==5.27.5",
+  "pypdf==5.1.0",
+]

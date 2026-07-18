@@ -2,10 +2,16 @@
 
 FROM python:3.11.9-slim-bookworm
 
+COPY --from=ghcr.io/astral-sh/uv:0.10.9 /uv /uvx /bin/
+
 # Set environment variable to avoid interactive prompts during build
 ENV DEBIAN_FRONTEND=noninteractive
 
-COPY requirements.txt /app/requirements.txt
+WORKDIR /app
+
+COPY pyproject.toml uv.lock /app/
+
+ENV UV_PROJECT_ENVIRONMENT=/opt/pdftoaudio-venv
 
 RUN <<EOF
     apt-get update
@@ -16,11 +22,9 @@ RUN <<EOF
     rm -rf /var/lib/apt/lists/*
 EOF
 
-# Install required Python libraries
-RUN pip install --no-cache-dir -r /app/requirements.txt
+RUN uv sync --locked --no-dev --no-install-project
 
-# Set the working directory in the container
-WORKDIR /app
+ENV PATH="/opt/pdftoaudio-venv/bin:$PATH"
 
 # Copy your Python app into the container
 COPY . /app

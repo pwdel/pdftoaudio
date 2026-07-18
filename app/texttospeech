@@ -13,9 +13,6 @@ def mark_file_as_done(text_file_path):
 
 
 def convert_texts_to_speech(text_dir):
-    # Authenticate using the service account key
-    os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = '/secrets/key.json'
-
     # Define paths for input text files and output MP3s
     text_path = f'../text/{text_dir}'
     audio_path = f'../audio/{text_dir}'

@@ -9,12 +9,21 @@ from .extract import extract_pdf
 from .jobs import init_job, inspect_status, resolve_job
 from .review import review_job
 from .sanitize import sanitize_job
+from .synthesize import DEFAULT_LANGUAGE_CODE, DEFAULT_PROVIDER, DEFAULT_VOICE, synthesize_job
+from .workspace import inspect_workspace, workspace_ready
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pdftoaudio",
         description="Turn PDFs into audiobooks through inspectable local job files.",
+        epilog=(
+            "Workspace:\n"
+            "  Put source PDFs in books/, then run: pdftoaudio init my-book books/my-book.pdf\n"
+            "  Generated job files live under jobs/<book>/ and jobs/ stays gitignored.\n"
+            "  Run pdftoaudio workspace --fix to create local folders."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     command_parsers: dict[str, argparse.ArgumentParser] = {}
@@ -58,6 +67,35 @@ def build_parser() -> argparse.ArgumentParser:
     chunk_parser.add_argument("--source", choices=("cleaned", "sanitized"), default="cleaned")
     chunk_parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
 
+    synthesize_parser = subparsers.add_parser(
+        "synthesize",
+        help="Convert chunk files into MP3 segments",
+    )
+    command_parsers["synthesize"] = synthesize_parser
+    synthesize_parser.add_argument("book")
+    synthesize_parser.add_argument("--provider", choices=("google",), default=DEFAULT_PROVIDER)
+    synthesize_parser.add_argument("--voice", default=DEFAULT_VOICE)
+    synthesize_parser.add_argument("--language-code", default=DEFAULT_LANGUAGE_CODE)
+    synthesize_parser.add_argument("--credentials")
+    synthesize_parser.add_argument("--force", action="store_true")
+    synthesize_parser.add_argument("--no-mark-done", action="store_true")
+
+    workspace_parser = subparsers.add_parser(
+        "workspace",
+        help="Check or create local workspace directories",
+        description="Check project folders for source PDFs, generated jobs, and local secrets.",
+        epilog=(
+            "PDF workflow:\n"
+            "  1. Run: pdftoaudio workspace --fix\n"
+            "  2. Put source PDFs in books/\n"
+            "  3. Run: pdftoaudio init my-book books/my-book.pdf\n\n"
+            "Generated files live under jobs/<book>/ and jobs/ should remain gitignored."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    command_parsers["workspace"] = workspace_parser
+    workspace_parser.add_argument("--fix", action="store_true")
+
     help_parser = subparsers.add_parser("help", help="Show CLI help or command help")
     command_parsers["help"] = help_parser
     help_parser.add_argument("topic", nargs="?")
@@ -84,6 +122,20 @@ def print_status(project_root: Path, book: str) -> int:
         print()
         print("next: job foundation steps complete")
     return 0
+
+
+def print_workspace(project_root: Path, fix: bool) -> int:
+    entries = inspect_workspace(project_root, fix=fix)
+    for entry in entries:
+        print(f"{entry['path']:<10} {entry['status']:<13} {entry['purpose']}")
+
+    print()
+    if workspace_ready(entries):
+        print("put PDFs in books/, then run: pdftoaudio init my-book books/my-book.pdf")
+        return 0
+
+    print("run: pdftoaudio workspace --fix")
+    return 1
 
 
 def main(argv: list[str] | None = None, project_root: Path | None = None) -> int:
@@ -156,10 +208,32 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             print(f"next: pdftoaudio synthesize {args.book} --provider google")
             return 0
 
+        if args.command == "synthesize":
+            paths = resolve_job(root, args.book)
+            report = synthesize_job(
+                paths,
+                provider=args.provider,
+                voice=args.voice,
+                language_code=args.language_code,
+                credentials=Path(args.credentials) if args.credentials else None,
+                force=args.force,
+                mark_done=not args.no_mark_done,
+            )
+            created = sum(1 for chunk in report["chunks"] if chunk["status"] == "created")
+            skipped = sum(1 for chunk in report["chunks"] if chunk["status"] == "skipped")
+            print(f"Wrote audio: jobs/{args.book}/audio/")
+            print(f"created: {created}")
+            print(f"skipped: {skipped}")
+            print(f"report: jobs/{args.book}/reports/synthesize.json")
+            return 0
+
+        if args.command == "workspace":
+            return print_workspace(root, fix=args.fix)
+
         parser.error(f"Command not wired yet: {args.command}")
         return 2
 
-    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+    except (FileNotFoundError, FileExistsError, ModuleNotFoundError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 

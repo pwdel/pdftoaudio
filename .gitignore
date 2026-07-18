@@ -1,7 +1,28 @@
 *.pdf
 *.mp3
+*.wav
+*.m4a
+*.flac
+*.aac
+*.ogg
 .DS_Store
+
+# Python and local environment state.
+.direnv/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+
+# Local source documents, generated jobs, and credentials.
 books/*
 secrets/*
 text/*
 jobs/
+audio/
