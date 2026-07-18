@@ -67,6 +67,14 @@ class ChapterTests(unittest.TestCase):
         self.assertEqual(chapters[0]["title"], "Opening")
         self.assertEqual(chapters[0]["type"], "other")
 
+    def test_detects_isolated_numbered_heading_without_punctuation(self):
+        text = "1 The Cat Ate My Source Code\n\nBody.\n\n4 Good-Enough Software\n\nMore.\n"
+        chapters = detect_chapter_boundaries(text)
+        self.assertEqual(
+            [(item["title"], item["type"]) for item in chapters],
+            [("1 The Cat Ate My Source Code", "chapter"), ("4 Good-Enough Software", "chapter")],
+        )
+
     def test_plan_writes_default_metadata_and_includes_front_matter(self):
         report = plan_chapters(self.paths)
         saved = json.loads(self.paths.chapters_manifest.read_text(encoding="utf-8"))

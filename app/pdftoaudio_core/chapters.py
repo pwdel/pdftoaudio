@@ -48,6 +48,7 @@ HEADING_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("appendix", re.compile(r"^appendix\s+[A-Z0-9]+(?:\s*[:.\-]\s*.+)?$", re.I)),
     ("chapter", re.compile(r"^chapter\s+\d+(?:\s*[:.\-]\s*.+)?$", re.I)),
     ("chapter", re.compile(r"^\d+\s*[:.\-]\s*\S.+$")),
+    ("chapter", re.compile(r"^\d+\s+[A-Z][^\n]{2,}$")),
 )
 
 
