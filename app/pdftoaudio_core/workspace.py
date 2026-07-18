@@ -7,7 +7,6 @@ from typing import Any
 WORKSPACE_DIRECTORIES = (
     ("books", "source PDFs before init, for example books/my-book.pdf"),
     ("jobs", "generated per-book job files; do not commit"),
-    ("secrets", "local credentials and provider config; do not commit"),
 )
 
 

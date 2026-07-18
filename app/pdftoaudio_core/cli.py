@@ -83,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     workspace_parser = subparsers.add_parser(
         "workspace",
         help="Check or create local workspace directories",
-        description="Check project folders for source PDFs, generated jobs, and local secrets.",
+        description="Check project folders for source PDFs and generated jobs. Keep credentials under $HOME/.keys.",
         epilog=(
             "PDF workflow:\n"
             "  1. Run: pdftoaudio workspace --fix\n"

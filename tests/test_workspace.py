@@ -22,7 +22,6 @@ class WorkspaceTests(unittest.TestCase):
             {
                 "books/": "missing",
                 "jobs/": "missing",
-                "secrets/": "missing",
             },
         )
 
@@ -35,12 +34,11 @@ class WorkspaceTests(unittest.TestCase):
             {
                 "books/": "created",
                 "jobs/": "created",
-                "secrets/": "created",
             },
         )
         self.assertTrue((self.project_root / "books").is_dir())
         self.assertTrue((self.project_root / "jobs").is_dir())
-        self.assertTrue((self.project_root / "secrets").is_dir())
+        self.assertFalse((self.project_root / "secrets").exists())
 
     def test_inspect_workspace_flags_file_instead_of_directory(self):
         (self.project_root / "books").write_text("not a directory", encoding="utf-8")

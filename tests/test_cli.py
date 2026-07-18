@@ -92,7 +92,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("books/     missing", stdout)
         self.assertIn("jobs/      missing", stdout)
-        self.assertIn("secrets/   missing", stdout)
+        self.assertNotIn("secrets/", stdout)
         self.assertIn("run: pdftoaudio workspace --fix", stdout)
         self.assertEqual(stderr, "")
 
@@ -102,11 +102,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("books/     created", stdout)
         self.assertIn("jobs/      created", stdout)
-        self.assertIn("secrets/   created", stdout)
+        self.assertNotIn("secrets/", stdout)
         self.assertIn("put PDFs in books/", stdout)
         self.assertTrue((self.project_root / "books").is_dir())
         self.assertTrue((self.project_root / "jobs").is_dir())
-        self.assertTrue((self.project_root / "secrets").is_dir())
+        self.assertFalse((self.project_root / "secrets").exists())
         self.assertEqual(stderr, "")
 
     def test_init_creates_job(self):
