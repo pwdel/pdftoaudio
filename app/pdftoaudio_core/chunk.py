@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .chapters import validate_chapter_plan
 from .jobs import JobPaths, atomic_write_json, atomic_write_text, update_step, utc_now
 
 
@@ -139,10 +140,21 @@ def chunk_job(
         raise FileExistsError(f"Chunk output already exists: {paths.chunks_dir}")
 
     try:
-        chunks = split_text_for_tts(
-            input_path.read_text(encoding="utf-8"),
-            max_bytes=max_bytes,
-        )
+        text = input_path.read_text(encoding="utf-8")
+        planned_chunks: list[tuple[str, dict[str, Any] | None]] = []
+        if source == "cleaned" and paths.chapters_manifest.exists():
+            plan = validate_chapter_plan(paths, text)
+            included = [chapter for chapter in plan["chapters"] if chapter["included"]]
+            if not included:
+                raise ValueError("Chapter plan has no included chapters")
+            for chapter in included:
+                chapter_text = text[chapter["start_character"]:chapter["end_character"]]
+                for chunk in split_text_for_tts(chapter_text, max_bytes=max_bytes):
+                    planned_chunks.append((chunk, chapter))
+        else:
+            planned_chunks = [
+                (chunk, None) for chunk in split_text_for_tts(text, max_bytes=max_bytes)
+            ]
     except ValueError as error:
         update_step(paths, "chunk", "error", error=str(error))
         raise
@@ -154,19 +166,26 @@ def chunk_job(
 
     chunk_entries: list[dict[str, Any]] = []
 
-    for index, chunk in enumerate(chunks, start=1):
+    for index, (chunk, chapter) in enumerate(planned_chunks, start=1):
         filename = f"{index:03}.txt"
         chunk_path = paths.chunks_dir / filename
         content = chunk.rstrip()
         atomic_write_text(chunk_path, content)
-        chunk_entries.append(
-            {
-                "index": index,
-                "path": f"chunks/{filename}",
-                "characters": len(content),
-                "bytes": byte_len(content),
-            }
-        )
+        entry = {
+            "index": index,
+            "path": f"chunks/{filename}",
+            "characters": len(content),
+            "bytes": byte_len(content),
+        }
+        if chapter is not None:
+            entry.update(
+                {
+                    "chapter_id": chapter["id"],
+                    "chapter_title": chapter["title"],
+                    "chapter_type": chapter["type"],
+                }
+            )
+        chunk_entries.append(entry)
 
     report = {
         "schema_version": 1,

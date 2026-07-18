@@ -113,6 +113,34 @@ class SynthesizeTests(unittest.TestCase):
         saved = json.loads(self.paths.tts_validation_report.read_text(encoding="utf-8"))
         self.assertEqual(saved["blocked_chunks"], ["001.txt"])
 
+    def test_synthesize_propagates_chapter_metadata_from_chunk_report(self):
+        self.write_chunks()
+        self.paths.chunk_report.write_text(
+            json.dumps(
+                {
+                    "chunks": [
+                        {"path": "chunks/001.txt", "chapter_id": "001", "chapter_title": "Opening", "chapter_type": "other"},
+                        {"path": "chunks/002.txt", "chapter_id": "002", "chapter_title": "Chapter 1", "chapter_type": "chapter"},
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        report = synthesize_job(self.paths, synthesizer=FakeSynthesizer())
+        self.assertEqual(
+            [(item["chapter_id"], item["chapter_title"], item["chapter_type"]) for item in report["chunks"]],
+            [("001", "Opening", "other"), ("002", "Chapter 1", "chapter")],
+        )
+
+    def test_synthesize_rejects_chunk_missing_from_chunk_report(self):
+        self.write_chunks()
+        self.paths.chunk_report.write_text(
+            json.dumps({"chunks": [{"path": "chunks/001.txt", "chapter_id": "001"}]}),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "002.txt"):
+            synthesize_job(self.paths, synthesizer=FakeSynthesizer())
+
 
 if __name__ == "__main__":
     unittest.main()
