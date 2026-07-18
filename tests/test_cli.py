@@ -77,6 +77,22 @@ class CliTests(unittest.TestCase):
         self.assertIn("--codex-command", stdout)
         self.assertEqual(stderr, "")
 
+    def test_help_command_prints_finalize_and_stitch_help(self):
+        for command in ("finalize", "stitch"):
+            code, stdout, stderr = self.run_cli(["help", command])
+            self.assertEqual(code, 0)
+            self.assertIn("--force", stdout)
+            self.assertEqual(stderr, "")
+
+    @patch("app.pdftoaudio_core.cli.finalize_job")
+    def test_finalize_prints_summary(self, fake_finalize):
+        fake_finalize.return_value = {"segments": 2, "duration_seconds": 3.5}
+        code, stdout, stderr = self.run_cli(["finalize", "my-book"])
+        self.assertEqual(code, 0)
+        self.assertIn("audio/final.mp3", stdout)
+        self.assertIn("segments: 2", stdout)
+        self.assertEqual(stderr, "")
+
     def test_help_command_rejects_unknown_topic(self):
         code, stdout, stderr = self.run_cli(["help", "missing"])
 

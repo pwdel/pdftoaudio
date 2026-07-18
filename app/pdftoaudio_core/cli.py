@@ -7,6 +7,7 @@ from pathlib import Path
 from .chunk import DEFAULT_MAX_BYTES, chunk_job
 from .cleanup import DEFAULT_SECTION_CHARS, clean_job
 from .extract import extract_pdf
+from .finalize import finalize_job
 from .jobs import init_job, inspect_status, resolve_job
 from .review import review_job
 from .sanitize import sanitize_job
@@ -89,6 +90,12 @@ def build_parser() -> argparse.ArgumentParser:
     synthesize_parser.add_argument("--credentials")
     synthesize_parser.add_argument("--force", action="store_true")
     synthesize_parser.add_argument("--no-mark-done", action="store_true")
+
+    for command in ("finalize", "stitch"):
+        finalize_parser = subparsers.add_parser(command, help="Join MP3 segments into audio/final.mp3")
+        command_parsers[command] = finalize_parser
+        finalize_parser.add_argument("book")
+        finalize_parser.add_argument("--force", action="store_true")
 
     workspace_parser = subparsers.add_parser(
         "workspace",
@@ -253,6 +260,17 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             print(f"created: {created}")
             print(f"skipped: {skipped}")
             print(f"report: jobs/{args.book}/reports/synthesize.json")
+            print(f"next: pdftoaudio finalize {args.book}")
+            return 0
+
+        if args.command in {"finalize", "stitch"}:
+            paths = resolve_job(root, args.book)
+            report = finalize_job(paths, force=args.force)
+            print(f"Wrote final audio: jobs/{args.book}/audio/final.mp3")
+            print(f"segments: {report['segments']}")
+            print(f"duration: {report['duration_seconds']:.2f} seconds")
+            print(f"report: jobs/{args.book}/reports/finalize.json")
+            print("next: audiobook complete")
             return 0
 
         if args.command == "workspace":
