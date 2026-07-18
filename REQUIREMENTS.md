@@ -5,7 +5,8 @@
 - Python 3.11 through 3.14; the local uv environment uses Python 3.14.
 - `direnv` for automatic local environment activation.
 - `uv` for Python installation, dependency locking, and the local `.venv/`.
-- System `ffmpeg` and `ffprobe` executables for media inspection and future MP3 stitching.
+- System `ffmpeg` and `ffprobe` executables for MP3 finalization and inspection.
+- The `codex` CLI for `clean --mode codex`.
 - Google Cloud credentials for hosted synthesis at `$HOME/.keys/googletexttospeech/gen-lang-client.json`.
 - Google Cloud Text-to-Speech API enabled for the project behind those credentials.
 - Docker is optional and only needed for the legacy `./read` workflow.
@@ -27,6 +28,8 @@ uv run python -m unittest discover -s tests -v
 Keep credentials outside every repository. `.envrc` uses `$HOME/.keys/googletexttospeech/gen-lang-client.json` when it exists and respects an existing `GOOGLE_APPLICATION_CREDENTIALS` override. Never copy a service-account JSON file into this project.
 
 The repository ignores `jobs/`, `books/*`, generated audio, and local Python environments.
+
+Codex cleanup and Google synthesis can consume paid usage. Test individual cleanup sections and short speech chunks before running a full book.
 
 ## Dependency updates
 
