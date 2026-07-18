@@ -109,6 +109,9 @@ def detect_chapter_boundaries(text: str) -> list[dict[str, Any]]:
                 "included": True,
                 "start_character": boundary["start_character"],
                 "end_character": end,
+                "source_sha256": source_digest(
+                    text[boundary["start_character"]:end]
+                ),
             }
         )
     return chapters
@@ -153,6 +156,8 @@ def validate_chapter_plan(paths: JobPaths, text: str | None = None) -> dict[str,
             raise ValueError("Chapter ranges must be contiguous and increasing")
         if end > len(source) or not source[start:end].strip():
             raise ValueError("Chapter ranges must cover nonblank cleaned text")
+        if chapter.get("source_sha256") != source_digest(source[start:end]):
+            raise ValueError(f"Chapter {chapter_id} source range digest does not match")
         expected_start = end
     if expected_start != len(source):
         raise ValueError("Chapter ranges must be contiguous through the cleaned text")

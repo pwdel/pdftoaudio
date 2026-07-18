@@ -38,7 +38,8 @@ Front matter is included by default as separately named chapters. `--exclude-fro
       "type": "testimonials",
       "included": true,
       "start_character": 0,
-      "end_character": 2184
+      "end_character": 2184,
+      "source_sha256": "..."
     }
   ]
 }

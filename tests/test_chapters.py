@@ -108,7 +108,7 @@ class ChapterTests(unittest.TestCase):
         plan = json.loads(self.paths.chapters_manifest.read_text(encoding="utf-8"))
         for field, value, message in (
             ("start_character", 1, "contiguous"),
-            ("end_character", plan["chapters"][1]["end_character"] + 1, "contiguous"),
+            ("end_character", plan["chapters"][1]["end_character"] + 1, "digest"),
             ("title", "", "title"),
         ):
             broken = json.loads(json.dumps(plan))
@@ -116,6 +116,15 @@ class ChapterTests(unittest.TestCase):
             self.paths.chapters_manifest.write_text(json.dumps(broken), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, message):
                 validate_chapter_plan(self.paths)
+
+    def test_validation_rejects_contiguous_offset_edits(self):
+        plan_chapters(self.paths)
+        plan = json.loads(self.paths.chapters_manifest.read_text(encoding="utf-8"))
+        plan["chapters"][0]["end_character"] += 1
+        plan["chapters"][1]["start_character"] += 1
+        self.paths.chapters_manifest.write_text(json.dumps(plan), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "digest"):
+            validate_chapter_plan(self.paths)
 
 
 if __name__ == "__main__":
