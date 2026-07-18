@@ -92,7 +92,7 @@ class JobWorkspaceTests(unittest.TestCase):
         self.assertEqual(status["files"]["text/sanitized.txt"], "missing")
         self.assertEqual(status["next_command"], "pdftoaudio sanitize my-book")
 
-    def test_inspect_status_suggests_chunk_after_cleaned_text(self):
+    def test_inspect_status_suggests_chapters_after_cleaned_text(self):
         init_job(self.project_root, "my-book", self.source_pdf)
         paths = resolve_job(self.project_root, "my-book")
         paths.raw_text.write_text("raw text", encoding="utf-8")
@@ -102,7 +102,18 @@ class JobWorkspaceTests(unittest.TestCase):
 
         status = inspect_status(paths)
 
-        self.assertEqual(status["next_command"], "pdftoaudio chunk my-book")
+        self.assertEqual(status["next_command"], "pdftoaudio chapters my-book")
+
+    def test_inspect_status_suggests_chunk_after_chapter_plan(self):
+        init_job(self.project_root, "my-book", self.source_pdf)
+        paths = resolve_job(self.project_root, "my-book")
+        paths.raw_text.write_text("raw", encoding="utf-8")
+        paths.sanitized_text.write_text("sanitized", encoding="utf-8")
+        paths.review_report.write_text("{}", encoding="utf-8")
+        paths.cleaned_text.write_text("cleaned", encoding="utf-8")
+        paths.book_metadata.write_text("{}", encoding="utf-8")
+        paths.chapters_manifest.write_text("{}", encoding="utf-8")
+        self.assertEqual(inspect_status(paths)["next_command"], "pdftoaudio chunk my-book")
 
     def test_inspect_status_suggests_synthesis_after_sanitized_chunks(self):
         init_job(self.project_root, "my-book", self.source_pdf)
@@ -140,9 +151,27 @@ class JobWorkspaceTests(unittest.TestCase):
             paths.raw_text, paths.sanitized_text, paths.review_report,
             paths.cleaned_text, paths.chunk_report, paths.synthesize_report,
             paths.final_audio, paths.finalize_report,
+            paths.book_metadata, paths.chapters_manifest, paths.final_m4b,
         ):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("{}", encoding="utf-8")
+        self.assertIsNone(next_command(paths))
+
+    def test_status_accepts_explicit_no_m4b_policy(self):
+        init_job(self.project_root, "my-book", self.source_pdf)
+        paths = resolve_job(self.project_root, "my-book")
+        for path in (
+            paths.raw_text, paths.sanitized_text, paths.review_report,
+            paths.cleaned_text, paths.book_metadata, paths.chapters_manifest,
+            paths.chunk_report, paths.synthesize_report, paths.final_audio,
+            paths.finalize_report,
+        ):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}", encoding="utf-8")
+        manifest = load_manifest(paths)
+        manifest["settings"]["m4b_enabled"] = False
+        from app.pdftoaudio_core.jobs import save_manifest
+        save_manifest(paths, manifest)
         self.assertIsNone(next_command(paths))
 
 

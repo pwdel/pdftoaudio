@@ -200,10 +200,13 @@ STATUS_FILES = (
     ("reports/review.json", "review_report"),
     ("text/cleaned.txt", "cleaned_text"),
     ("reports/cleanup.json", "cleanup_report"),
+    ("book.json", "book_metadata"),
+    ("chapters.json", "chapters_manifest"),
     ("reports/tts-validation.json", "tts_validation_report"),
     ("reports/chunk.json", "chunk_report"),
     ("reports/synthesize.json", "synthesize_report"),
     ("audio/final.mp3", "final_audio"),
+    ("audio/final.m4b", "final_m4b"),
     ("reports/finalize.json", "finalize_report"),
 )
 
@@ -223,11 +226,16 @@ def next_command(paths: JobPaths) -> str | None:
                 return f"pdftoaudio synthesize {paths.book} --provider google"
             return None
         return f"pdftoaudio clean {paths.book} --mode codex"
+    if not paths.chapters_manifest.exists() and not paths.chunk_report.exists():
+        return f"pdftoaudio chapters {paths.book}"
     if not paths.chunk_report.exists():
         return f"pdftoaudio chunk {paths.book}"
     if not paths.synthesize_report.exists():
         return f"pdftoaudio synthesize {paths.book} --provider google"
     if not paths.finalize_report.exists() or not paths.final_audio.exists():
+        return f"pdftoaudio finalize {paths.book}"
+    manifest = load_manifest(paths)
+    if manifest.get("settings", {}).get("m4b_enabled", True) and not paths.final_m4b.exists():
         return f"pdftoaudio finalize {paths.book}"
     return None
 

@@ -6,7 +6,15 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
-from .jobs import JobPaths, atomic_write_json, atomic_write_text, update_step, utc_now
+from .jobs import (
+    JobPaths,
+    atomic_write_json,
+    atomic_write_text,
+    load_manifest,
+    save_manifest,
+    update_step,
+    utc_now,
+)
 from .m4b import create_m4b
 
 
@@ -117,6 +125,9 @@ def finalize_job(
             "m4b_enabled": create_m4b_output,
         }
         atomic_write_json(paths.finalize_report, report)
+        manifest = load_manifest(paths)
+        manifest.setdefault("settings", {})["m4b_enabled"] = create_m4b_output
+        save_manifest(paths, manifest)
         update_step(paths, "finalize", "ok", output="audio/final.mp3")
         return report
     except Exception as exc:
