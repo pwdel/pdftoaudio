@@ -35,6 +35,10 @@ class JobWorkspaceTests(unittest.TestCase):
         self.assertEqual(paths.tts_validation_report, paths.reports_dir / "tts-validation.json")
         self.assertEqual(paths.finalize_report, paths.reports_dir / "finalize.json")
         self.assertEqual(paths.final_audio, paths.audio_dir / "final.mp3")
+        self.assertEqual(paths.book_metadata, paths.job_dir / "book.json")
+        self.assertEqual(paths.chapters_manifest, paths.job_dir / "chapters.json")
+        self.assertEqual(paths.final_m4b, paths.audio_dir / "final.m4b")
+        self.assertEqual(paths.finalize_ffmetadata, paths.reports_dir / "finalize-chapters.ffmetadata")
 
     def test_init_job_creates_workspace_and_manifest(self):
         manifest = init_job(self.project_root, "my-book", self.source_pdf)

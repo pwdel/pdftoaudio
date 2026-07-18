@@ -39,6 +39,10 @@ class JobPaths:
     tts_validation_report: Path
     finalize_report: Path
     final_audio: Path
+    book_metadata: Path
+    chapters_manifest: Path
+    final_m4b: Path
+    finalize_ffmetadata: Path
 
 
 def utc_now() -> str:
@@ -88,6 +92,10 @@ def resolve_job(project_root: Path, book: str) -> JobPaths:
         tts_validation_report=reports_dir / "tts-validation.json",
         finalize_report=reports_dir / "finalize.json",
         final_audio=audio_dir / "final.mp3",
+        book_metadata=job_dir / "book.json",
+        chapters_manifest=job_dir / "chapters.json",
+        final_m4b=audio_dir / "final.m4b",
+        finalize_ffmetadata=reports_dir / "finalize-chapters.ffmetadata",
     )
 
 
