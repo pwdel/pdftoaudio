@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .jobs import JobPaths, atomic_write_json, atomic_write_text, update_step, utc_now
+from .tts_validation import blocking_findings, validate_tts_text
 
 
 DEFAULT_PROVIDER = "google"
@@ -104,6 +105,30 @@ def synthesize_job(
         raise FileNotFoundError(message)
 
     try:
+        validation_entries = []
+        blocked_chunks = []
+        for chunk_path in chunks:
+            text = chunk_path.read_text(encoding="utf-8")
+            if not text.strip():
+                continue
+            validation = validate_tts_text(text, f"chunks/{chunk_path.name}")
+            validation_entries.append(validation)
+            if blocking_findings(validation):
+                blocked_chunks.append(chunk_path.name)
+        validation_report = {
+            "schema_version": 1,
+            "book": paths.book,
+            "generated_at": utc_now(),
+            "chunks": validation_entries,
+            "blocked_chunks": blocked_chunks,
+        }
+        atomic_write_json(paths.tts_validation_report, validation_report)
+        if blocked_chunks:
+            raise ValueError(
+                f"TTS validation failed for {len(blocked_chunks)} chunk(s); "
+                f"see {paths.tts_validation_report}"
+            )
+
         synthesize_text = synthesizer or create_synthesizer(
             provider=provider,
             voice=voice,

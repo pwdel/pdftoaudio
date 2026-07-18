@@ -100,6 +100,19 @@ class SynthesizeTests(unittest.TestCase):
         manifest = load_manifest(self.paths)
         self.assertEqual(manifest["steps"]["synthesize"]["status"], "error")
 
+    def test_synthesize_job_blocks_invalid_text_before_provider_call(self):
+        self.paths.chunks_dir.mkdir(parents=True, exist_ok=True)
+        (self.paths.chunks_dir / "001.txt").write_text("Bad \ufffd text.", encoding="utf-8")
+        fake = FakeSynthesizer()
+
+        with self.assertRaises(ValueError) as context:
+            synthesize_job(self.paths, synthesizer=fake)
+
+        self.assertIn("TTS validation failed", str(context.exception))
+        self.assertEqual(fake.calls, [])
+        saved = json.loads(self.paths.tts_validation_report.read_text(encoding="utf-8"))
+        self.assertEqual(saved["blocked_chunks"], ["001.txt"])
+
 
 if __name__ == "__main__":
     unittest.main()
