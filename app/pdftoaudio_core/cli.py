@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from .chunk import DEFAULT_MAX_BYTES, chunk_job
+from .chapters import plan_chapters
 from .cleanup import DEFAULT_SECTION_CHARS, clean_job
 from .extract import extract_pdf
 from .finalize import finalize_job
@@ -71,6 +72,14 @@ def build_parser() -> argparse.ArgumentParser:
     clean_parser.add_argument("--max-chars", type=int, default=DEFAULT_SECTION_CHARS)
     clean_parser.add_argument("--codex-command", default="codex")
 
+    chapters_parser = subparsers.add_parser(
+        "chapters", help="Plan editable audiobook chapters from cleaned text"
+    )
+    command_parsers["chapters"] = chapters_parser
+    chapters_parser.add_argument("book")
+    chapters_parser.add_argument("--force", action="store_true")
+    chapters_parser.add_argument("--exclude-front-matter", action="store_true")
+
     chunk_parser = subparsers.add_parser("chunk", help="Split cleaned text into TTS-sized chunks")
     command_parsers["chunk"] = chunk_parser
     chunk_parser.add_argument("book")
@@ -92,10 +101,12 @@ def build_parser() -> argparse.ArgumentParser:
     synthesize_parser.add_argument("--no-mark-done", action="store_true")
 
     for command in ("finalize", "stitch"):
-        finalize_parser = subparsers.add_parser(command, help="Join MP3 segments into audio/final.mp3")
+        finalize_parser = subparsers.add_parser(command, help="Create final MP3 and chaptered M4B audio")
         command_parsers[command] = finalize_parser
         finalize_parser.add_argument("book")
         finalize_parser.add_argument("--force", action="store_true")
+        finalize_parser.add_argument("--no-m4b", action="store_true")
+        finalize_parser.add_argument("--cover")
 
     workspace_parser = subparsers.add_parser(
         "workspace",
@@ -227,6 +238,20 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             print(f"reused: {report['reused_sections']}")
             print(f"unresolved: {len(report['unresolved'])}")
             print(f"report: jobs/{args.book}/reports/cleanup.json")
+            print(f"next: pdftoaudio chapters {args.book}")
+            return 0
+
+        if args.command == "chapters":
+            paths = resolve_job(root, args.book)
+            report = plan_chapters(
+                paths,
+                force=args.force,
+                exclude_front_matter=args.exclude_front_matter,
+            )
+            print(f"Wrote chapter plan: jobs/{args.book}/chapters.json")
+            print(f"chapters: {report['chapters']}")
+            print(f"included: {report['included']}")
+            print(f"excluded: {report['excluded']}")
             print(f"next: pdftoaudio chunk {args.book}")
             return 0
 
@@ -265,8 +290,15 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
 
         if args.command in {"finalize", "stitch"}:
             paths = resolve_job(root, args.book)
-            report = finalize_job(paths, force=args.force)
+            report = finalize_job(
+                paths,
+                force=args.force,
+                create_m4b_output=not args.no_m4b,
+                cover=Path(args.cover) if args.cover else None,
+            )
             print(f"Wrote final audio: jobs/{args.book}/audio/final.mp3")
+            if report.get("outputs", {}).get("m4b"):
+                print(f"Wrote chaptered audiobook: jobs/{args.book}/audio/final.m4b")
             print(f"segments: {report['segments']}")
             print(f"duration: {report['duration_seconds']:.2f} seconds")
             print(f"report: jobs/{args.book}/reports/finalize.json")

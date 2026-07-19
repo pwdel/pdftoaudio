@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any, Callable
@@ -105,6 +106,18 @@ def synthesize_job(
         raise FileNotFoundError(message)
 
     try:
+        chunk_metadata: dict[str, dict[str, Any]] | None = None
+        if paths.chunk_report.exists():
+            chunk_report = json.loads(paths.chunk_report.read_text(encoding="utf-8"))
+            chunk_metadata = {
+                entry["path"]: entry for entry in chunk_report.get("chunks", [])
+                if isinstance(entry, dict) and isinstance(entry.get("path"), str)
+            }
+            for chunk_path in chunks:
+                relative = f"chunks/{chunk_path.name}"
+                if relative not in chunk_metadata:
+                    raise ValueError(f"Chunk report is missing {chunk_path.name}")
+
         validation_entries = []
         blocked_chunks = []
         for chunk_path in chunks:
@@ -156,17 +169,26 @@ def synthesize_job(
             if mark_done and output_path.exists():
                 atomic_write_text(marker_path, f"audio/{output_path.name}\n")
 
-            entries.append(
-                {
-                    "index": index,
-                    "chunk": f"chunks/{chunk_path.name}",
-                    "audio": f"audio/{output_path.name}",
-                    "done_marker": f"chunks/{marker_path.name}" if marker_path.exists() else None,
-                    "characters": len(text),
-                    "bytes": len(text.encode("utf-8")),
-                    "status": status,
-                }
-            )
+            relative_chunk = f"chunks/{chunk_path.name}"
+            entry = {
+                "index": index,
+                "chunk": relative_chunk,
+                "audio": f"audio/{output_path.name}",
+                "done_marker": f"chunks/{marker_path.name}" if marker_path.exists() else None,
+                "characters": len(text),
+                "bytes": len(text.encode("utf-8")),
+                "status": status,
+            }
+            metadata = chunk_metadata.get(relative_chunk) if chunk_metadata is not None else None
+            if metadata and metadata.get("chapter_id") is not None:
+                entry.update(
+                    {
+                        "chapter_id": metadata["chapter_id"],
+                        "chapter_title": metadata["chapter_title"],
+                        "chapter_type": metadata["chapter_type"],
+                    }
+                )
+            entries.append(entry)
 
         report = {
             "schema_version": 1,

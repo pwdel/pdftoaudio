@@ -6,7 +6,16 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
-from .jobs import JobPaths, atomic_write_json, atomic_write_text, update_step, utc_now
+from .jobs import (
+    JobPaths,
+    atomic_write_json,
+    atomic_write_text,
+    load_manifest,
+    save_manifest,
+    update_step,
+    utc_now,
+)
+from .m4b import create_m4b
 
 
 CommandRunner = Callable[[list[str]], subprocess.CompletedProcess[str]]
@@ -48,10 +57,12 @@ def finalize_job(
     paths: JobPaths,
     force: bool = False,
     runner: CommandRunner | None = None,
+    create_m4b_output: bool = True,
+    cover: Path | None = None,
 ) -> dict[str, Any]:
     if not paths.synthesize_report.exists():
         raise FileNotFoundError(f"Missing synthesis report: {paths.synthesize_report}")
-    if (paths.final_audio.exists() or paths.finalize_report.exists()) and not force:
+    if (paths.final_audio.exists() or paths.finalize_report.exists() or (create_m4b_output and paths.final_m4b.exists())) and not force:
         raise FileExistsError(f"Final audio already exists: {paths.final_audio}")
     command_runner = runner or _default_runner
     if runner is None:
@@ -87,8 +98,19 @@ def finalize_job(
             raise ValueError("Final audio has invalid duration or size")
         paths.audio_dir.mkdir(parents=True, exist_ok=True)
         tmp_output.replace(paths.final_audio)
+        mp3_output = {
+            "path": "audio/final.mp3",
+            "codec": "mp3",
+            "duration_seconds": duration,
+            "size_bytes": size,
+        }
+        m4b_output = (
+            create_m4b(paths, audio_files, synthesis, cover, command_runner)
+            if create_m4b_output
+            else None
+        )
         report = {
-            "schema_version": 1,
+            "schema_version": 2,
             "book": paths.book,
             "generated_at": utc_now(),
             "input": "audio/*.mp3",
@@ -98,8 +120,14 @@ def finalize_job(
             "duration_seconds": duration,
             "size_bytes": size,
             "ffmpeg": ffmpeg_command,
+            "outputs": {"mp3": mp3_output, "m4b": m4b_output},
+            "chapters": m4b_output["chapters"] if m4b_output else [],
+            "m4b_enabled": create_m4b_output,
         }
         atomic_write_json(paths.finalize_report, report)
+        manifest = load_manifest(paths)
+        manifest.setdefault("settings", {})["m4b_enabled"] = create_m4b_output
+        save_manifest(paths, manifest)
         update_step(paths, "finalize", "ok", output="audio/final.mp3")
         return report
     except Exception as exc:

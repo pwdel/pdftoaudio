@@ -32,6 +32,7 @@ class CliTests(unittest.TestCase):
         self.assertIn("init", stdout)
         self.assertIn("status", stdout)
         self.assertIn("chunk", stdout)
+        self.assertIn("chapters", stdout)
         self.assertIn("synthesize", stdout)
         self.assertIn("workspace", stdout)
         self.assertIn("help", stdout)
@@ -46,6 +47,7 @@ class CliTests(unittest.TestCase):
         self.assertIn("init", stdout)
         self.assertIn("status", stdout)
         self.assertIn("chunk", stdout)
+        self.assertIn("chapters", stdout)
         self.assertIn("synthesize", stdout)
         self.assertIn("workspace", stdout)
         self.assertIn("help", stdout)
@@ -77,20 +79,54 @@ class CliTests(unittest.TestCase):
         self.assertIn("--codex-command", stdout)
         self.assertEqual(stderr, "")
 
+    def test_help_command_prints_chapters_help(self):
+        code, stdout, stderr = self.run_cli(["help", "chapters"])
+        self.assertEqual(code, 0)
+        self.assertIn("--exclude-front-matter", stdout)
+        self.assertIn("--force", stdout)
+        self.assertEqual(stderr, "")
+
     def test_help_command_prints_finalize_and_stitch_help(self):
         for command in ("finalize", "stitch"):
             code, stdout, stderr = self.run_cli(["help", command])
             self.assertEqual(code, 0)
             self.assertIn("--force", stdout)
+            self.assertIn("--no-m4b", stdout)
+            self.assertIn("--cover", stdout)
             self.assertEqual(stderr, "")
 
     @patch("app.pdftoaudio_core.cli.finalize_job")
     def test_finalize_prints_summary(self, fake_finalize):
-        fake_finalize.return_value = {"segments": 2, "duration_seconds": 3.5}
-        code, stdout, stderr = self.run_cli(["finalize", "my-book"])
+        fake_finalize.return_value = {
+            "segments": 2,
+            "duration_seconds": 3.5,
+            "outputs": {"m4b": {"path": "audio/final.m4b"}},
+        }
+        code, stdout, stderr = self.run_cli(["finalize", "my-book", "--cover", "~/cover.jpg"])
         self.assertEqual(code, 0)
         self.assertIn("audio/final.mp3", stdout)
         self.assertIn("segments: 2", stdout)
+        self.assertIn("audio/final.m4b", stdout)
+        self.assertEqual(stderr, "")
+        _, kwargs = fake_finalize.call_args
+        self.assertEqual(kwargs["cover"], Path("~/cover.jpg"))
+        self.assertTrue(kwargs["create_m4b_output"])
+
+    @patch("app.pdftoaudio_core.cli.plan_chapters")
+    def test_chapters_prints_summary(self, fake_plan):
+        fake_plan.return_value = {"chapters": 4, "included": 3, "excluded": 1}
+        code, stdout, stderr = self.run_cli(
+            ["chapters", "my-book", "--exclude-front-matter", "--force"]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("chapters: 4", stdout)
+        self.assertIn("included: 3", stdout)
+        self.assertIn("excluded: 1", stdout)
+        self.assertIn("next: pdftoaudio chunk my-book", stdout)
+        fake_plan.assert_called_once()
+        _, kwargs = fake_plan.call_args
+        self.assertTrue(kwargs["exclude_front_matter"])
+        self.assertTrue(kwargs["force"])
         self.assertEqual(stderr, "")
 
     def test_help_command_rejects_unknown_topic(self):
