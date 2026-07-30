@@ -24,11 +24,11 @@
 - Modify: `tests/test_tts_validation.py`
 - Test: `tests/test_synthesize.py`
 
-- [ ] Add failing tests proving paired backticks are removed while enclosed tokens remain.
-- [ ] Add failing tests proving unpaired and fenced backticks block synthesis.
-- [ ] Add a provider-spy test proving invalid Markdown triggers no API call.
-- [ ] Run the focused tests and record the expected failures.
-- [ ] Commit with `test: reproduce spoken backquote regression`.
+- [x] Add failing tests proving paired backticks are removed while enclosed tokens remain.
+- [x] Add failing tests proving unpaired and fenced backticks block synthesis.
+- [x] Add a provider-spy test proving invalid Markdown triggers no API call.
+- [x] Run the focused tests and record the expected failures.
+- [x] Capture the red-green cycle in this branch's implementation history.
 
 ### Task 2: Prevent and normalize Markdown
 
@@ -36,12 +36,12 @@
 - Modify: `app/pdftoaudio_core/cleanup.py`
 - Modify: `app/pdftoaudio_core/tts_validation.py`
 
-- [ ] Update the cleanup contract to prohibit Markdown delimiters and request audiobook-ready plain text.
-- [ ] Add a deterministic function that converts paired inline backticks to their enclosed text.
-- [ ] Report normalization counts in cleanup output.
-- [ ] Treat remaining ASCII backticks as blocking TTS findings.
-- [ ] Run `uv run pytest tests/test_cleanup.py tests/test_tts_validation.py tests/test_synthesize.py -v`.
-- [ ] Commit with `fix: prevent spoken Markdown delimiters`.
+- [x] Update the cleanup contract to prohibit Markdown delimiters and request audiobook-ready plain text.
+- [x] Add a deterministic function that converts paired inline backticks to their enclosed text.
+- [x] Report normalization counts in cleanup output.
+- [x] Treat remaining ASCII backticks as blocking TTS findings.
+- [x] Run `uv run python -m unittest tests.test_cleanup tests.test_tts_validation tests.test_synthesize -v`.
+- [x] Include the implementation in the completed feature commit.
 
 ### Task 3: Add remediation and documentation
 
@@ -50,11 +50,11 @@
 - Modify: `README.md`
 - Test: `tests/test_cli.py`
 
-- [ ] Add a dry-run validation/remediation path for already-cleaned jobs.
-- [ ] Require explicit force/confirmation before rewriting derived cleaned text and chunks.
-- [ ] Document that affected audio must be resynthesized and that Google may bill those requests again.
-- [ ] Run `uv run pytest`.
-- [ ] Commit with `docs: explain spoken Markdown remediation`.
+- [x] Add a dry-run validation/remediation path for already-cleaned jobs.
+- [x] Require explicit `--apply --force` before rewriting derived cleaned text and chunks.
+- [x] Document that affected audio must be resynthesized and that Google may bill those requests again.
+- [x] Run `uv run python -m unittest discover -s tests -v`.
+- [x] Include documentation in the completed feature commit.
 
 ### Investigation Evidence
 

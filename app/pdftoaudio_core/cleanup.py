@@ -23,10 +23,67 @@ from .tts_validation import blocking_findings, validate_tts_text
 DEFAULT_SECTION_CHARS = 12000
 CodexRunner = Callable[[dict[str, Any], Path], dict[str, Any]]
 FURNITURE_CODES = {"likely_page_number", "repeated_page_furniture", "watermark"}
+INLINE_CODE_RE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
 
 
 def source_digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def normalize_spoken_markdown(text: str) -> tuple[str, int]:
+    return INLINE_CODE_RE.subn(r"\1", text)
+
+
+def remediate_spoken_markdown(
+    paths: JobPaths,
+    apply: bool = False,
+    force: bool = False,
+) -> dict[str, Any]:
+    if apply and not force:
+        raise ValueError("--apply requires --force")
+
+    candidates = [paths.cleaned_text]
+    if paths.chunks_dir.exists():
+        candidates.extend(sorted(paths.chunks_dir.glob("*.txt")))
+
+    entries = []
+    unsafe_files = []
+    rewrites: list[tuple[Path, str]] = []
+    for path in candidates:
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        normalized, replacements = normalize_spoken_markdown(text)
+        remaining = normalized.count("`")
+        if remaining:
+            unsafe_files.append(str(path.relative_to(paths.job_dir)))
+        if replacements or remaining:
+            entries.append({
+                "path": str(path.relative_to(paths.job_dir)),
+                "paired_tokens": replacements,
+                "remaining_backticks": remaining,
+            })
+        if replacements:
+            rewrites.append((path, normalized))
+
+    if apply and unsafe_files:
+        raise ValueError(
+            f"Unsafe Markdown remains in {unsafe_files[0]}; "
+            "fix it manually before applying remediation"
+        )
+    if apply:
+        for path, normalized in rewrites:
+            atomic_write_text(path, normalized)
+
+    return {
+        "book": paths.book,
+        "mode": "applied" if apply else "dry-run",
+        "files_affected": len(entries),
+        "paired_tokens": sum(item["paired_tokens"] for item in entries),
+        "unsafe_files": unsafe_files,
+        "audio_present": any(paths.audio_dir.glob("*.mp3")) if paths.audio_dir.exists() else False,
+        "files": entries,
+    }
 
 
 def _line_for_offset(text: str, offset: int) -> int:
@@ -181,7 +238,7 @@ def codex_output_schema() -> dict[str, Any]:
 
 
 def build_codex_prompt(payload: dict[str, Any]) -> str:
-    contract = """Clean one audiobook section. Preserve meaning, sequence, chapter structure, examples, and attribution. Do not summarize ordinary prose. Repair extraction artifacts and broken sentences. Remove page furniture and watermarks. Convert source-code listings and dense tables into concise spoken explanations that preserve technical meaning. Retain exact inline tokens when a listener needs them. Report uncertainty instead of inventing text. Return only the target section, never continuity excerpts. Record every deletion and code/table conversion."""
+    contract = """Clean one audiobook section. Preserve meaning, sequence, chapter structure, examples, and attribution. Do not summarize ordinary prose. Repair extraction artifacts and broken sentences. Remove page furniture and watermarks. Convert source-code listings and dense tables into concise spoken explanations that preserve technical meaning. Retain exact inline tokens when a listener needs them. Return audiobook-ready plain text only: do not use Markdown formatting, backticks, fenced code blocks, or other visual markup. Report uncertainty instead of inventing text. Return only the target section, never continuity excerpts. Record every deletion and code/table conversion."""
     return contract + "\n\nINPUT JSON:\n" + json.dumps(payload, ensure_ascii=False, indent=2)
 
 
@@ -314,13 +371,20 @@ def clean_job(
         if output_path.exists():
             output = json.loads(output_path.read_text(encoding="utf-8"))
             if output.get("source_sha256") == section["source_sha256"]:
+                output["cleaned_text"], replacements = normalize_spoken_markdown(output.get("cleaned_text", ""))
+                output["markdown_delimiters_removed"] = (
+                    output.get("markdown_delimiters_removed", 0) + replacements
+                )
                 validate_section_output(section, prepared, output)
+                atomic_write_json(output_path, output)
                 reused += 1
                 continue
         if runner is not None:
             output = runner(payload, schema_path)
         else:
             output = run_codex_section(payload, schema_path, output_path, paths.root, command=codex_command)
+        output["cleaned_text"], replacements = normalize_spoken_markdown(output.get("cleaned_text", ""))
+        output["markdown_delimiters_removed"] = replacements
         validate_section_output(section, prepared, output)
         atomic_write_json(output_path, output)
 
@@ -330,11 +394,14 @@ def clean_job(
     outputs = []
     all_changes = []
     unresolved = []
+    markdown_delimiters_removed = 0
     for section in sections:
         output_path = output_dir / f"{section['id']:03d}.json"
         if not output_path.exists():
             raise ValueError(f"Missing cleanup output for section {section['id']}")
         output = json.loads(output_path.read_text(encoding="utf-8"))
+        output["cleaned_text"], replacements = normalize_spoken_markdown(output.get("cleaned_text", ""))
+        markdown_delimiters_removed += output.get("markdown_delimiters_removed", 0) + replacements
         prepared, _ = prepare_section(section)
         validate_section_output(section, prepared, output)
         outputs.append(output["cleaned_text"].strip())
@@ -350,6 +417,7 @@ def clean_job(
         "status": "ok", "mode": mode, "source_sha256": digest,
         "sections": len(sections), "reused_sections": reused,
         "input_characters": len(text), "output_characters": len(cleaned),
+        "markdown_delimiters_removed": markdown_delimiters_removed,
         "changes": all_changes, "unresolved": unresolved,
         "output": "text/cleaned.txt",
     }

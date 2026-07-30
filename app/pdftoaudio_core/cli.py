@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .chunk import DEFAULT_MAX_BYTES, chunk_job
 from .chapters import plan_chapters
-from .cleanup import DEFAULT_SECTION_CHARS, clean_job
+from .cleanup import DEFAULT_SECTION_CHARS, clean_job, remediate_spoken_markdown
 from .extract import extract_pdf
 from .finalize import finalize_job
 from .jobs import init_job, inspect_status, resolve_job
@@ -71,6 +71,15 @@ def build_parser() -> argparse.ArgumentParser:
     clean_parser.add_argument("--section", type=int)
     clean_parser.add_argument("--max-chars", type=int, default=DEFAULT_SECTION_CHARS)
     clean_parser.add_argument("--codex-command", default="codex")
+
+    remediate_parser = subparsers.add_parser(
+        "remediate-markdown",
+        help="Find or remove paired Markdown backticks from derived TTS text",
+    )
+    command_parsers["remediate-markdown"] = remediate_parser
+    remediate_parser.add_argument("book")
+    remediate_parser.add_argument("--apply", action="store_true")
+    remediate_parser.add_argument("--force", action="store_true")
 
     chapters_parser = subparsers.add_parser(
         "chapters", help="Plan editable audiobook chapters from cleaned text"
@@ -239,6 +248,24 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             print(f"unresolved: {len(report['unresolved'])}")
             print(f"report: jobs/{args.book}/reports/cleanup.json")
             print(f"next: pdftoaudio chapters {args.book}")
+            return 0
+
+        if args.command == "remediate-markdown":
+            paths = resolve_job(root, args.book)
+            report = remediate_spoken_markdown(
+                paths,
+                apply=args.apply,
+                force=args.force,
+            )
+            print(f"mode: {report['mode']}")
+            print(f"files affected: {report['files_affected']}")
+            print(f"paired tokens: {report['paired_tokens']}")
+            if report["unsafe_files"]:
+                print(f"unsafe files: {len(report['unsafe_files'])}")
+            if report["mode"] == "applied" and report["audio_present"]:
+                print("Existing audio was preserved; resynthesize affected audio explicitly.")
+            elif report["mode"] == "dry-run" and report["files_affected"]:
+                print(f"next: pdftoaudio remediate-markdown {args.book} --apply --force")
             return 0
 
         if args.command == "chapters":

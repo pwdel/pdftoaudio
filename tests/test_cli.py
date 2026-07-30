@@ -79,6 +79,14 @@ class CliTests(unittest.TestCase):
         self.assertIn("--codex-command", stdout)
         self.assertEqual(stderr, "")
 
+    def test_help_command_prints_remediate_markdown_help(self):
+        code, stdout, stderr = self.run_cli(["help", "remediate-markdown"])
+
+        self.assertEqual(code, 0)
+        self.assertIn("--apply", stdout)
+        self.assertIn("--force", stdout)
+        self.assertEqual(stderr, "")
+
     def test_help_command_prints_chapters_help(self):
         code, stdout, stderr = self.run_cli(["help", "chapters"])
         self.assertEqual(code, 0)
@@ -233,6 +241,74 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(stdout, "")
         self.assertIn("Missing cleaned text", stderr)
+
+    def test_remediate_markdown_dry_run_does_not_rewrite_files(self):
+        self.run_cli(["init", "my-book", str(self.pdf)])
+        cleaned = self.project_root / "jobs/my-book/text/cleaned.txt"
+        chunk = self.project_root / "jobs/my-book/chunks/001.txt"
+        cleaned.write_text("Call `print()`.\n", encoding="utf-8")
+        chunk.write_text("Call `print()`.\n", encoding="utf-8")
+
+        code, stdout, stderr = self.run_cli(["remediate-markdown", "my-book"])
+
+        self.assertEqual(code, 0)
+        self.assertIn("mode: dry-run", stdout)
+        self.assertIn("files affected: 2", stdout)
+        self.assertEqual(cleaned.read_text(encoding="utf-8"), "Call `print()`.\n")
+        self.assertEqual(chunk.read_text(encoding="utf-8"), "Call `print()`.\n")
+        self.assertEqual(stderr, "")
+
+    def test_remediate_markdown_requires_force_to_apply(self):
+        self.run_cli(["init", "my-book", str(self.pdf)])
+        cleaned = self.project_root / "jobs/my-book/text/cleaned.txt"
+        cleaned.write_text("Call `print()`.\n", encoding="utf-8")
+
+        code, stdout, stderr = self.run_cli(
+            ["remediate-markdown", "my-book", "--apply"]
+        )
+
+        self.assertEqual(code, 1)
+        self.assertEqual(stdout, "")
+        self.assertIn("--apply requires --force", stderr)
+        self.assertEqual(cleaned.read_text(encoding="utf-8"), "Call `print()`.\n")
+
+    def test_remediate_markdown_apply_rewrites_text_not_audio(self):
+        self.run_cli(["init", "my-book", str(self.pdf)])
+        cleaned = self.project_root / "jobs/my-book/text/cleaned.txt"
+        chunk = self.project_root / "jobs/my-book/chunks/001.txt"
+        audio = self.project_root / "jobs/my-book/audio/001.mp3"
+        cleaned.write_text("Call `print()`.\n", encoding="utf-8")
+        chunk.write_text("Call `print()`.\n", encoding="utf-8")
+        audio.write_bytes(b"existing audio")
+
+        code, stdout, stderr = self.run_cli(
+            ["remediate-markdown", "my-book", "--apply", "--force"]
+        )
+
+        self.assertEqual(code, 0)
+        self.assertIn("mode: applied", stdout)
+        self.assertIn("resynthesize affected audio", stdout)
+        self.assertEqual(cleaned.read_text(encoding="utf-8"), "Call print().\n")
+        self.assertEqual(chunk.read_text(encoding="utf-8"), "Call print().\n")
+        self.assertEqual(audio.read_bytes(), b"existing audio")
+        self.assertEqual(stderr, "")
+
+    def test_remediate_markdown_preflights_all_files_before_rewriting(self):
+        self.run_cli(["init", "my-book", str(self.pdf)])
+        cleaned = self.project_root / "jobs/my-book/text/cleaned.txt"
+        chunk = self.project_root / "jobs/my-book/chunks/001.txt"
+        cleaned.write_text("Call `print()`.\n", encoding="utf-8")
+        chunk.write_text("Broken `token.\n", encoding="utf-8")
+
+        code, stdout, stderr = self.run_cli(
+            ["remediate-markdown", "my-book", "--apply", "--force"]
+        )
+
+        self.assertEqual(code, 1)
+        self.assertEqual(stdout, "")
+        self.assertIn("Unsafe Markdown remains", stderr)
+        self.assertEqual(cleaned.read_text(encoding="utf-8"), "Call `print()`.\n")
+        self.assertEqual(chunk.read_text(encoding="utf-8"), "Broken `token.\n")
 
     def test_synthesize_missing_chunks_reports_error(self):
         self.run_cli(["init", "my-book", str(self.pdf)])

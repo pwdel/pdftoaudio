@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.pdftoaudio_core.cleanup import clean_job, plan_sections, prepare_section
+from app.pdftoaudio_core.cleanup import (
+    clean_job,
+    normalize_spoken_markdown,
+    plan_sections,
+    prepare_section,
+)
 from app.pdftoaudio_core.jobs import init_job, resolve_job
 
 
@@ -51,12 +56,31 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(prepared, "A photocopying example wraps across lines.\n")
         self.assertEqual({item["kind"] for item in changes}, {"removed_furniture", "repaired_word", "joined_paragraph"})
 
+    def test_normalize_spoken_markdown_preserves_inline_token_and_quotes(self):
+        text = "Call `print()` and don't alter “quotes” or apostrophes."
+
+        normalized, replacements = normalize_spoken_markdown(text)
+
+        self.assertEqual(normalized, "Call print() and don't alter “quotes” or apostrophes.")
+        self.assertEqual(replacements, 1)
+
     def test_clean_job_assembles_sections_and_reports(self):
         report = clean_job(self.paths, runner=echo_runner, max_chars=50)
         self.assertTrue(self.paths.cleaned_text.exists())
         self.assertTrue(self.paths.cleanup_report.exists())
         self.assertTrue(self.paths.cleanup_markdown.exists())
         self.assertEqual(report["status"], "ok")
+
+    def test_clean_job_normalizes_paired_backticks_and_reports_count(self):
+        def markdown_runner(payload, schema):
+            output = echo_runner(payload, schema)
+            output["cleaned_text"] = output["cleaned_text"].replace("Chapter One", "Chapter `One`")
+            return output
+
+        report = clean_job(self.paths, runner=markdown_runner, max_chars=50)
+
+        self.assertNotIn("`", self.paths.cleaned_text.read_text(encoding="utf-8"))
+        self.assertEqual(report["markdown_delimiters_removed"], 1)
 
     def test_clean_job_reuses_digest_matching_outputs(self):
         calls = []

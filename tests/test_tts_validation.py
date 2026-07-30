@@ -18,6 +18,19 @@ class TtsValidationTests(unittest.TestCase):
         report = validate_tts_text(" \n", "x")
         self.assertEqual(blocking_findings(report)[0]["code"], "empty_text")
 
+    def test_unpaired_and_fenced_backticks_block(self):
+        unpaired = validate_tts_text("Say `token aloud.", "x")
+        fenced = validate_tts_text("```python\nprint('hello')\n```", "x")
+
+        self.assertEqual(
+            {item["code"] for item in blocking_findings(unpaired)},
+            {"markdown_backtick"},
+        )
+        self.assertEqual(
+            {item["code"] for item in blocking_findings(fenced)},
+            {"markdown_backtick"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

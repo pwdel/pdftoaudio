@@ -33,6 +33,13 @@ def validate_tts_text(text: str, source: str) -> dict[str, Any]:
             blocking.append(finding("replacement_character", line_number, "Text contains a Unicode replacement character.", line))
         if any(unicodedata.category(character) == "Co" for character in line):
             blocking.append(finding("private_use_character", line_number, "Text contains a private-use character.", line))
+        if "`" in line:
+            blocking.append(finding(
+                "markdown_backtick",
+                line_number,
+                "Text contains a Markdown backtick that may be spoken aloud.",
+                line,
+            ))
 
     for match in SENTENCE_RE.finditer(text):
         compact = " ".join(match.group(0).split())
