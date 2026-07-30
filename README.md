@@ -81,9 +81,23 @@ jobs/my-book/
 ./pdftoaudio clean my-book --mode codex
 ```
 
-Cleanup preserves prose meaning and order, joins PDF-wrapped paragraphs, repairs split words, and removes reviewed page furniture. Codex converts dense code listings and tables into spoken explanations while retaining technical meaning. Each section carries a source digest, so reruns reuse completed work and reject stale output.
+Cleanup preserves prose meaning and order, joins PDF-wrapped paragraphs, repairs split words, and removes reviewed page furniture. Codex converts dense code listings and tables into spoken explanations while retaining technical meaning. Cleanup requests audiobook-ready plain text and removes paired Markdown backticks around inline technical tokens while preserving the enclosed token. Each section carries a source digest, so reruns reuse completed work and reject stale output.
 
 Use `--section N` to clean one section without assembling the book. Use `--force` after changing sanitized text or cleanup settings. Audit details live in `reports/cleanup.json` and `reports/cleanup.md`.
+
+To inspect an existing cleaned job for Markdown that Google might pronounce aloud, run:
+
+```bash
+./pdftoaudio remediate-markdown my-book
+```
+
+This is a dry run and does not modify files. Review its findings first. To remove safe paired inline backticks from `text/cleaned.txt` and existing chunk text, run:
+
+```bash
+./pdftoaudio remediate-markdown my-book --apply --force
+```
+
+The command refuses to rewrite anything if unpaired or fenced backticks remain, and it never deletes or rewrites audio. After applying remediation, regenerate chapter/chunk metadata as needed and explicitly resynthesize affected audio. Google may bill those synthesis requests again.
 
 ## Chapters and Book Metadata
 
@@ -140,7 +154,7 @@ The default chunk limit is 4,900 UTF-8 bytes. `chunk` keeps each request-sized f
 
 By default it uses `en-US-Casual-K`, writes MP3 segments under `jobs/my-book/audio/`, and creates `chunks/NNN.txt.done` sidecars after successful synthesis. Keep Google credentials outside repositories at `$HOME/.keys/googletexttospeech/gen-lang-client.json`, or pass `--credentials` with another external path.
 
-Before contacting Google, synthesis rejects empty text, replacement characters, unsafe controls, and sentences of 500 characters or more. Literal `<`, `>`, and `&` produce warnings because the current provider sends plain text rather than SSML.
+Before contacting Google, synthesis rejects empty text, replacement characters, unsafe controls, Markdown backticks, and sentences of 500 characters or more. Literal `<`, `>`, and `&` produce warnings because the current provider sends plain text rather than SSML.
 
 ## Final Audio
 

@@ -113,6 +113,19 @@ class SynthesizeTests(unittest.TestCase):
         saved = json.loads(self.paths.tts_validation_report.read_text(encoding="utf-8"))
         self.assertEqual(saved["blocked_chunks"], ["001.txt"])
 
+    def test_synthesize_job_blocks_backticks_before_provider_call(self):
+        self.paths.chunks_dir.mkdir(parents=True, exist_ok=True)
+        (self.paths.chunks_dir / "001.txt").write_text(
+            "Google must not pronounce `token` as backquote.",
+            encoding="utf-8",
+        )
+        fake = FakeSynthesizer()
+
+        with self.assertRaisesRegex(ValueError, "TTS validation failed"):
+            synthesize_job(self.paths, synthesizer=fake)
+
+        self.assertEqual(fake.calls, [])
+
     def test_synthesize_propagates_chapter_metadata_from_chunk_report(self):
         self.write_chunks()
         self.paths.chunk_report.write_text(
