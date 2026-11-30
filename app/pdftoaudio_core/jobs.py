@@ -179,6 +179,8 @@ def init_job(
         raise FileNotFoundError(f"Missing source PDF: {source_pdf}")
 
     paths = resolve_job(project_root, book)
+    if paths.manifest_path.exists() and load_manifest(paths).get("source_kind") == "text":
+        raise FileExistsError("Job contains imported text; use a new book name for a PDF.")
     ensure_job_dirs(paths)
 
     if paths.source_pdf.exists() and not force:
@@ -188,6 +190,36 @@ def init_job(
     manifest = manifest_template(book)
     atomic_write_json(paths.manifest_path, manifest)
     update_step(paths, "init", "ok", output="source/original.pdf")
+    return load_manifest(paths)
+
+
+def import_text_job(project_root: Path, book: str, source_text: Path) -> dict[str, Any]:
+    paths = resolve_job(project_root, book)
+    if paths.job_dir.exists():
+        raise FileExistsError(f"Job already exists: {paths.job_dir}. Use a new book name.")
+    source_text = source_text.expanduser().resolve()
+    if not source_text.is_file():
+        raise FileNotFoundError(f"Missing text file or not a regular file: {source_text}")
+    original = source_text.read_bytes()
+    try:
+        text = original.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Text input must use UTF-8 encoding.") from exc
+    if not text.strip():
+        raise ValueError("Text input is empty or contains only whitespace.")
+
+    paths.job_dir.mkdir(parents=True, exist_ok=False)
+    ensure_job_dirs(paths)
+    (paths.source_dir / "original.txt").write_bytes(original)
+    atomic_write_text(paths.cleaned_text, text)
+    manifest = manifest_template(book)
+    manifest.update({
+        "source_kind": "text",
+        "source_text": "source/original.txt",
+        "source_pdf": None,
+    })
+    atomic_write_json(paths.manifest_path, manifest)
+    update_step(paths, "import-text", "ok", output="text/cleaned.txt")
     return load_manifest(paths)
 
 
@@ -212,14 +244,22 @@ STATUS_FILES = (
 
 
 def next_command(paths: JobPaths) -> str | None:
-    if not paths.source_pdf.exists():
-        return f"pdftoaudio init {paths.book} <path-to-pdf>"
-    if not paths.raw_text.exists():
-        return f"pdftoaudio extract {paths.book}"
-    if not paths.sanitized_text.exists():
-        return f"pdftoaudio sanitize {paths.book}"
-    if not paths.review_report.exists():
-        return f"pdftoaudio review {paths.book}"
+    manifest = load_manifest(paths) if paths.manifest_path.exists() else {}
+    if manifest.get("source_kind") == "text":
+        if not paths.cleaned_text.exists():
+            raise FileNotFoundError(
+                f"Missing imported text: {paths.cleaned_text}. Restore UTF-8 text "
+                f"without a BOM from {paths.source_dir / 'original.txt'}."
+            )
+    else:
+        if not paths.source_pdf.exists():
+            return f"pdftoaudio init {paths.book} <path-to-pdf>"
+        if not paths.raw_text.exists():
+            return f"pdftoaudio extract {paths.book}"
+        if not paths.sanitized_text.exists():
+            return f"pdftoaudio sanitize {paths.book}"
+        if not paths.review_report.exists():
+            return f"pdftoaudio review {paths.book}"
     if not paths.cleaned_text.exists():
         if paths.chunk_report.exists():
             if not paths.synthesize_report.exists():
@@ -234,20 +274,24 @@ def next_command(paths: JobPaths) -> str | None:
         return f"pdftoaudio synthesize {paths.book} --provider google"
     if not paths.finalize_report.exists() or not paths.final_audio.exists():
         return f"pdftoaudio finalize {paths.book}"
-    manifest = load_manifest(paths)
     if manifest.get("settings", {}).get("m4b_enabled", True) and not paths.final_m4b.exists():
         return f"pdftoaudio finalize {paths.book}"
     return None
 
 
 def inspect_status(paths: JobPaths) -> dict[str, Any]:
+    manifest = load_manifest(paths) if paths.manifest_path.exists() else None
     files: dict[str, str] = {}
+    text_source = manifest is not None and manifest.get("source_kind") == "text"
+    if text_source:
+        files["source/original.txt"] = "ok" if (paths.source_dir / "original.txt").exists() else "missing"
     for display_path, attr_name in STATUS_FILES:
+        if text_source and attr_name in {
+            "source_pdf", "raw_text", "sanitized_text", "sanitize_report",
+            "line_map_report", "review_report", "cleanup_report",
+        }:
+            continue
         files[display_path] = "ok" if getattr(paths, attr_name).exists() else "missing"
-
-    manifest = None
-    if paths.manifest_path.exists():
-        manifest = load_manifest(paths)
 
     return {
         "book": paths.book,
