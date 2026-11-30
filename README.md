@@ -75,6 +75,43 @@ jobs/my-book/
 
 `sanitize` applies conservative character and whitespace cleanup. `review` flags suspicious line ranges without editing text. `clean --mode codex` repairs extraction damage in resumable sections and records each change. `chapters` creates an editable structure plan. `chunk` splits each included chapter into TTS requests, `synthesize` creates MP3 segments, and `finalize` publishes MP3 and M4B audiobooks.
 
+## Start from Existing Text
+
+For narration-ready text, create a new job directly from a UTF-8 file:
+
+```bash
+./pdftoaudio import-text my-book /path/to/narration.txt
+./pdftoaudio status my-book
+```
+
+Import preserves the exact original file at `jobs/my-book/source/original.txt`
+and prepares `jobs/my-book/text/cleaned.txt` for narration. A UTF-8 byte order
+mark is removed from the working text. Import makes no API requests and skips
+PDF extraction, sanitization, review, and AI cleanup. It accepts plain text;
+prepare Markdown, code listings, or other visual formatting for speech first.
+Existing text validation still runs before Google synthesis.
+
+Review the text and estimate Google TTS usage before continuing:
+
+```bash
+./pdftoaudio chapters my-book
+./pdftoaudio chunk my-book
+./pdftoaudio synthesize my-book --provider google \
+  --credentials "$HOME/.keys/googletexttospeech/gen-lang-client.json"
+./pdftoaudio finalize my-book
+```
+
+Only `synthesize` contacts Google. `finalize` uses local FFmpeg tools to create
+`audio/final.mp3` and chaptered `audio/final.m4b`. `status` suggests the next
+step for text-only jobs without requiring a PDF. There is no import `--force`:
+choose a new book name for replacement text so existing chunks and audio stay
+intact. PDF initialization also refuses to replace an imported-text job.
+
+The entire `jobs/` directory, including imported source text, manifests,
+reports, and audio, is gitignored. Keep external source text outside the
+repository or in the already ignored `books/` directory; arbitrary `.txt`
+files elsewhere in the repository are not automatically ignored.
+
 ## Codex Cleanup
 
 ```bash

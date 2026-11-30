@@ -9,7 +9,7 @@ from .chapters import plan_chapters
 from .cleanup import DEFAULT_SECTION_CHARS, clean_job, remediate_spoken_markdown
 from .extract import extract_pdf
 from .finalize import finalize_job
-from .jobs import init_job, inspect_status, resolve_job
+from .jobs import import_text_job, init_job, inspect_status, resolve_job
 from .review import review_job
 from .sanitize import sanitize_job
 from .synthesize import DEFAULT_LANGUAGE_CODE, DEFAULT_PROVIDER, DEFAULT_VOICE, synthesize_job
@@ -19,10 +19,11 @@ from .workspace import inspect_workspace, workspace_ready
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pdftoaudio",
-        description="Turn PDFs into audiobooks through inspectable local job files.",
+        description="Turn PDFs or narration-ready text into audiobooks through local job files.",
         epilog=(
             "Workspace:\n"
             "  Put source PDFs in books/, then run: pdftoaudio init my-book books/my-book.pdf\n"
+            "  Or import UTF-8 text: pdftoaudio import-text my-book /path/to/narration.txt\n"
             "  Generated job files live under jobs/<book>/ and jobs/ stays gitignored.\n"
             "  Run pdftoaudio workspace --fix to create local folders."
         ),
@@ -36,6 +37,18 @@ def build_parser() -> argparse.ArgumentParser:
     init_parser.add_argument("book")
     init_parser.add_argument("pdf")
     init_parser.add_argument("--force", action="store_true")
+
+    import_parser = subparsers.add_parser(
+        "import-text",
+        help="Create a job from narration-ready UTF-8 text",
+        description=(
+            "Import a UTF-8 text file into a new book job without PDF extraction, "
+            "AI cleanup, or speech synthesis. Existing jobs are never overwritten."
+        ),
+    )
+    command_parsers["import-text"] = import_parser
+    import_parser.add_argument("book")
+    import_parser.add_argument("text", help="Path to narration-ready UTF-8 text")
 
     status_parser = subparsers.add_parser("status", help="Show job files and next step")
     command_parsers["status"] = status_parser
@@ -202,6 +215,13 @@ def main(argv: list[str] | None = None, project_root: Path | None = None) -> int
             init_job(root, args.book, Path(args.pdf), force=args.force)
             print(f"Initialized job: {args.book}")
             print(f"next: pdftoaudio extract {args.book}")
+            return 0
+
+        if args.command == "import-text":
+            import_text_job(root, args.book, Path(args.text))
+            print(f"Imported text: jobs/{args.book}/text/cleaned.txt")
+            print(f"Original preserved: jobs/{args.book}/source/original.txt")
+            print(f"next: pdftoaudio chapters {args.book}")
             return 0
 
         if args.command == "status":
