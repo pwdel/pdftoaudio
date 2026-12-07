@@ -1,0 +1,4 @@
+interface:
+  display_name: "Produce Podcast Audio"
+  short_description: "Render and verify with the pdftoaudio CLI"
+  default_prompt: "Use $produce-audio to render this manuscript through my existing pdftoaudio CLI and verify the outputs."

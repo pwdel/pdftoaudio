@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pdftoaudio-podcast",
+  "version": "0.1.0",
+  "description": "Verified research, conversational narration, and production through the pdftoaudio CLI.",
+  "author": {"name": "pdftoaudio maintainers"},
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "PDF to Audio Podcast Workflow",
+        "shortDescription": "Grounded research and listenable podcasts",
+        "defaultPrompt": ["Use $pdftoaudio-podcast:make-podcast to create a grounded, conversational, single-narrator podcast using my pdftoaudio CLI."]
+      }
+    }
+  }
+}

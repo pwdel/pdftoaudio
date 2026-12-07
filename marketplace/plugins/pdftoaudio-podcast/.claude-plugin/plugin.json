@@ -1,0 +1,7 @@
+{
+  "name": "pdftoaudio-podcast",
+  "version": "0.1.0",
+  "description": "Verified research, conversational narration, and production through the pdftoaudio CLI.",
+  "author": {"name": "pdftoaudio maintainers"},
+  "agents": ["./agents/evidence-researcher.md", "./agents/source-auditor.md", "./agents/listening-editor.md"]
+}

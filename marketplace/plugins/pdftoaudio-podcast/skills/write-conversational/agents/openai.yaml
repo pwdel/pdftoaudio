@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Conversational Narration"
+  short_description: "Relatable examples, clear speech and recaps"
+  default_prompt: "Use $write-conversational to turn this evidence-led script into a relatable single-narrator podcast."

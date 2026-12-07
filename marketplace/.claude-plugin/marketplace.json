@@ -1,0 +1,11 @@
+{
+  "name": "pdftoaudio-marketplace",
+  "owner": {"name": "pdftoaudio maintainers"},
+  "plugins": [
+    {
+      "name": "pdftoaudio-podcast",
+      "source": "./plugins/pdftoaudio-podcast",
+      "description": "Verified research, conversational narration, and production through the pdftoaudio CLI."
+    }
+  ]
+}

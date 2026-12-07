@@ -1,0 +1,4 @@
+interface:
+  display_name: "Make a Podcast"
+  short_description: "Grounded research to conversational audio"
+  default_prompt: "Use $make-podcast to make a conversational single-narrator episode with sources and my pdftoaudio CLI."

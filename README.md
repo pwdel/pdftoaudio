@@ -1,3 +1,7 @@
+## Reusable Podcast Plugin
+
+The [marketplace directory](marketplace/README.md) packages the verified-research and conversational-podcast workflow for Codex and Claude Code. It includes four skills and three agent roles, with all audio production routed through this project's `./pdftoaudio` CLI.
+
 ## Project Workspace
 
 Create the local working folders before the first book:

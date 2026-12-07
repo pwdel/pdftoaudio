@@ -1,0 +1,4 @@
+interface:
+  display_name: "Verify Podcast Evidence"
+  short_description: "Trace claims, uncertainty and source limits"
+  default_prompt: "Use $verify-evidence to verify this episode's claims and prepare a source ledger."
