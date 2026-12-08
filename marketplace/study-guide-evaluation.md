@@ -1,6 +1,6 @@
 # Study-guide plugin evaluation
 
-Evaluated December 8, 2026. Package version `0.1.0`, built alongside the existing podcast workflow. No host installation, paid speech request, new course production, public publishing, or account-setting change was performed.
+Evaluated December 8, 2026 at package version `0.1.0`, built alongside the existing podcast workflow. Release metadata subsequently advanced to `0.1.1`; the study instructions are unchanged. No host installation, paid speech request, new course production, public publishing, or account-setting change was performed.
 
 ## Behavioral checks
 

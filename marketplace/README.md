@@ -66,7 +66,7 @@ Default to one narrator. Use the user's voice and duration preferences, retain s
 
 ## Companion study-guide plugin
 
-`pdftoaudio-study-guide` turns an official exam guide or supplied syllabus into a listening course. It owns curriculum, exercises, and learning records; audio still uses the same CLI. The podcast plugin is not a required installation dependency. The study plugin has four skills and no custom-agent registration step.
+`pdftoaudio-study-guide` (version `0.1.1`) turns an official exam guide or supplied syllabus into a listening course. It owns curriculum, exercises, and learning records; audio still uses the same CLI. The podcast plugin is not a required installation dependency. The study plugin has four skills and no custom-agent registration step.
 
 | Study skill | When to use |
 |---|---|
