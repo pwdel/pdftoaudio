@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Study Progress"
+  short_description: "Grade answers and choose the next review"
+  default_prompt: "Use $review-study-progress to review my answers, update learning evidence, and choose my next task."

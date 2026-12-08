@@ -1,6 +1,6 @@
-## Reusable Podcast Plugin
+## Reusable Podcast and Study-Guide Plugins
 
-The [marketplace directory](marketplace/README.md) packages the verified-research and conversational-podcast workflow for Codex and Claude Code. It includes four skills and three agent roles, with all audio production routed through this project's `./pdftoaudio` CLI.
+The [marketplace directory](marketplace/README.md) packages two independently installable workflows for Codex and Claude Code: `pdftoaudio-podcast` for verified research and conversational podcasts, and `pdftoaudio-study-guide` for syllabus-based listening courses, practice questions, and progress-based review. Both route audio production through this project's `./pdftoaudio` CLI.
 
 ## Project Workspace
 

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pdftoaudio-study-guide",
+  "version": "0.1.0",
+  "description": "Listening study courses, objective coverage, original practice, and progress-based review using the pdftoaudio CLI.",
+  "author": {
+    "name": "pdftoaudio maintainers"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "PDF to Audio Study Guide",
+        "shortDescription": "Listening lessons, practice, and review",
+        "defaultPrompt": [
+          "Use $pdftoaudio-study-guide:make-study-guide to build an objective-mapped listening study course with practice and review using my pdftoaudio CLI."
+        ]
+      }
+    }
+  }
+}

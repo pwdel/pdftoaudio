@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write a Study Lesson"
+  short_description: "Conversational lessons with recall questions"
+  default_prompt: "Use $write-study-lesson to write the next lesson with worked examples, exercises, and separate answers."

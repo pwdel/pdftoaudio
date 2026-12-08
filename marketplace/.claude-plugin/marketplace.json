@@ -6,6 +6,11 @@
       "name": "pdftoaudio-podcast",
       "source": "./plugins/pdftoaudio-podcast",
       "description": "Verified research, conversational narration, and production through the pdftoaudio CLI."
+    },
+    {
+      "name": "pdftoaudio-study-guide",
+      "source": "./plugins/pdftoaudio-study-guide",
+      "description": "Listening study courses, objective coverage, original practice, and progress-based review using the pdftoaudio CLI."
     }
   ]
 }

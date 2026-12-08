@@ -1,0 +1,4 @@
+interface:
+  display_name: "Make a Study Guide"
+  short_description: "Listening courses with practice and review"
+  default_prompt: "Use $make-study-guide to create a syllabus-based listening study course with objective coverage and practice."

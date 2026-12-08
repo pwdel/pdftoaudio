@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan a Study Curriculum"
+  short_description: "Map objectives into lessons and practice"
+  default_prompt: "Use $plan-curriculum to map my exam guide or syllabus into a sequenced listening study plan."
